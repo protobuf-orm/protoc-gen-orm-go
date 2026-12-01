@@ -8,6 +8,83 @@ import (
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 )
 
+func (x *ArtifactRef) Pick() *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: x}.Build()
+}
+
+func (x *Artifact) Ref() *ArtifactRef {
+	if v := x.GetId(); len(v) > 0 {
+		return ArtifactById(v)
+	}
+	if v := x.GetGetLabel(); len(v) > 0 {
+		return ArtifactByGetLabel(v)
+	}
+	{
+		v1 := x.GetBuild_()
+		if len(v1) > 0 {
+			return ArtifactByBuild(v1)
+		}
+	}
+
+	return nil
+}
+
+func (x *Artifact) Pick() *ArtifactGetRequest {
+	return x.Ref().Pick()
+}
+
+func (x *ArtifactRef) Picks(v *Artifact) bool {
+	switch x.WhichKey() {
+	case ArtifactRef_Id_case:
+		return bytes.Equal(x.GetId(), v.GetId())
+	case ArtifactRef_GetLabel_case:
+		return x.GetGetLabel() == v.GetGetLabel()
+	case ArtifactRef_Build_case:
+		x := x.GetBuild_()
+		return (x.GetBuild_() == v.GetBuild_())
+	default:
+		return false
+	}
+}
+
+func (x *ArtifactGetRequest) WithSelect(f func(s *ArtifactSelect)) *ArtifactGetRequest {
+	if !x.HasSelect() {
+		x.SetSelect(&ArtifactSelect{})
+	}
+	f(x.GetSelect())
+	return x
+}
+
+func ArtifactById(v []byte) *ArtifactRef {
+	x := &ArtifactRef{}
+	x.SetId(v)
+	return x
+}
+
+func ArtifactByGetLabel(v string) *ArtifactRef {
+	x := &ArtifactRef{}
+	x.SetGetLabel(v)
+	return x
+}
+
+func ArtifactGetById(v []byte) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactById(v)}.Build()
+}
+
+func ArtifactGetByGetLabel(v string) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByGetLabel(v)}.Build()
+}
+
+func ArtifactByBuild(build string) *ArtifactRef {
+	x := &ArtifactRefByBuild{}
+	x.SetBuild_(build)
+	return ArtifactRef_builder{Build_: x}.Build()
+}
+
+func ArtifactGetByBuild(build string) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByBuild(build)}.Build()
+}
+
 func (x *ShiftRef) Pick() *ShiftGetRequest {
 	return ShiftGetRequest_builder{Ref: x}.Build()
 }

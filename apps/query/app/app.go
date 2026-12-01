@@ -9,6 +9,7 @@ import (
 	"text/template"
 
 	"github.com/protobuf-orm/protobuf-orm/graph"
+	"github.com/protobuf-orm/protoc-gen-orm-go/internal/names"
 	"google.golang.org/protobuf/compiler/protogen"
 )
 
@@ -33,12 +34,12 @@ func New(opts ...Option) (*App, error) {
 }
 
 func (a *App) Run(ctx context.Context, p *protogen.Plugin, g *graph.Graph) error {
-	ok := true
+	errs := []error{}
 	handle_err := func(err error) {
-		ok = false
+		errs = append(errs, err)
 	}
 
-	w := newWork()
+	w := newWork(names.New(p.Files))
 	for _, f := range p.Files {
 		for _, m := range f.Messages {
 			entity, ok := g.Entities[m.Desc.FullName()]
@@ -60,16 +61,12 @@ func (a *App) Run(ctx context.Context, p *protogen.Plugin, g *graph.Graph) error
 				continue
 			}
 			if err := w.run(ctx, gf, entity); err != nil {
-				handle_err(err)
+				handle_err(fmt.Errorf("%s: %w", entity.FullName(), err))
 				continue
 			}
 		}
 	}
-	if !ok {
-		return errors.New("some tasks are failed")
-	}
-
-	return nil
+	return errors.Join(errs...)
 }
 
 func (a *App) newGeneratedFile(p *protogen.Plugin, f *protogen.File) (*protogen.GeneratedFile, string, error) {

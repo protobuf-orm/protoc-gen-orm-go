@@ -39,7 +39,7 @@ func (w *fileWork) xFnRefByField(p graph.Field) protogen.GoIdent {
 
 		w.P("func ", name, " (v ", w.argType(p), ") ", "*"+x_ref, " {")
 		w.P("	x := &", x_ref, "{}")
-		w.P("	x.Set" + name_p + "(v)")
+		w.P("	x." + w.set(w.msg("Ref"), p.Name()) + "(v)")
 		w.P("	return x")
 		w.P("}")
 		w.P("")
@@ -55,7 +55,7 @@ func (w *fileWork) xFnGetByField(p graph.Field) protogen.GoIdent {
 		x_get := name_x + "GetRequest"
 
 		w.P("func ", name, "(v ", w.argType(p), ") ", "*"+x_get, " {")
-		w.P("	return ", x_get+"_builder", "{Ref: ", w.xFnRefByField(p).GoName, "(v)}.Build()")
+		w.P("	return ", x_get+"_builder", "{", w.builderField(w.msg("GetRequest"), "ref"), ": ", w.xFnRefByField(p).GoName, "(v)}.Build()")
 		w.P("}")
 		w.P("")
 	})
@@ -76,12 +76,14 @@ func (w *fileWork) xFnRefByIndex(p graph.Index) protogen.GoIdent {
 		}
 
 		w.P("func ", name, "(", strings.Join(args, ", "), ") ", "*"+x_ref, " {")
+		m_by := w.msg("RefBy" + name_p)
+
 		w.P("	x := &", x_ref+"By"+name_p, "{}")
 		for p := range p.Props() {
 			name_a := p.Name()
-			w.P("	x.Set", strs.GoCamelCase(p.Name()), "(", name_a, ")")
+			w.P("	x.", w.set(m_by, p.Name()), "(", name_a, ")")
 		}
-		w.P("	return ", x_ref+"_builder", "{", name_p, ": x}.Build()")
+		w.P("	return ", x_ref+"_builder", "{", w.builderField(w.msg("Ref"), p.Name()), ": x}.Build()")
 		w.P("}")
 		w.P("")
 	})
@@ -110,7 +112,7 @@ func (w *fileWork) xFnGetByIndex(p graph.Index) protogen.GoIdent {
 		}
 
 		w.P("func ", name, "(", strings.Join(args, ", "), ") ", "*"+x_get, " {")
-		w.P("	return ", x_get+"_builder", "{Ref: ", w.xFnRefByIndex(p).GoName, "(", strings.Join(arg_names, ", "), ")}.Build()")
+		w.P("	return ", x_get+"_builder", "{", w.builderField(w.msg("GetRequest"), "ref"), ": ", w.xFnRefByIndex(p).GoName, "(", strings.Join(arg_names, ", "), ")}.Build()")
 		w.P("}")
 		w.P("")
 	})
