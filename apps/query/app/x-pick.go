@@ -19,7 +19,7 @@ func (w *fileWork) xRefRcvPick() {
 	x_get := name_x + "GetRequest"
 
 	w.P("func (x ", "*"+name_x+"Ref", ") Pick() ", "*"+x_get, "{")
-	w.P("	return ", x_get+"_builder", "{Ref: x}.Build()")
+	w.P("	return ", x_get+"_builder", "{", w.builderField(w.msg("GetRequest"), "ref"), ": x}.Build()")
 	w.P("}")
 	w.P("")
 }
@@ -30,10 +30,10 @@ func (w *fileWork) xRcvRef() {
 	w.P("func (x ", "*"+name_x, ") Ref() ", "*"+name_x+"Ref", " {")
 	for p := range w.entity.Keys() {
 		name_p := strs.GoCamelCase(p.Name())
-		u := "x.Get" + name_p + "()"
 
 		switch p := p.(type) {
 		case (graph.Field):
+			u := "x." + w.get(w.entity.FullName(), p.Name()) + "()"
 			c := ""
 			switch p.Type().Decay() {
 			case ormpb.Type_TYPE_MESSAGE:
@@ -56,7 +56,7 @@ func (w *fileWork) xRcvRef() {
 			for p := range p.Props() {
 				i++
 				v := fmt.Sprintf("v%d", i)
-				w.P("		", v, " := ", "x.Get"+strs.GoCamelCase(p.Name()), "()")
+				w.P("		", v, " := ", "x."+w.get(w.entity.FullName(), p.Name()), "()")
 			}
 
 			i = 0
@@ -115,17 +115,17 @@ func (w *fileWork) xRcvPicks() {
 	name_x := w.entity.Name()
 	x_ref := name_x + "Ref"
 
-	w.P("func (x ", "*"+x_ref, ") Picks(v ", "*"+name_x, ") bool {")
-	w.P("	switch x.WhichKey() {")
-	for p := range w.entity.Keys() {
-		name_p := strs.GoCamelCase(p.Name())
-		u := "Get" + name_p + "()"
+	m_ref := w.msg("Ref")
+	m_x := w.entity.FullName()
 
-		w.P("	case ", x_ref+"_"+name_p+"_case", ":")
+	w.P("func (x ", "*"+x_ref, ") Picks(v ", "*"+name_x, ") bool {")
+	w.P("	switch x.", w.which(m_ref, "key"), "() {")
+	for p := range w.entity.Keys() {
+		w.P("	case ", w.caseOf(m_ref, p.Name()), ":")
 		switch p := p.(type) {
 		case (graph.Field):
-			a := "x." + u
-			b := "v." + u
+			a := "x." + w.get(m_ref, p.Name()) + "()"
+			b := "v." + w.get(m_x, p.Name()) + "()"
 			switch p.Type().Decay() {
 			case ormpb.Type_TYPE_BYTES:
 				w.P("		return ", protogen.GoImportPath("bytes").Ident("Equal"), "(", a, ", ", b, ")")
@@ -139,13 +139,17 @@ func (w *fileWork) xRcvPicks() {
 			panic("pick for edge not implemented")
 
 		case (graph.Index):
-			w.P("		x := x." + u)
+			// The reference holds the index's own message, whose fields are
+			// named as the entity's are but are not the entity's: either may
+			// be the one whose accessors are mangled.
+			m_by := w.msg("RefBy" + strs.GoCamelCase(p.Name()))
+			w.P("		x := x." + w.get(m_ref, p.Name()) + "()")
 			w.Pf("		return ")
 
 			ps := slices.Collect(p.Props())
 			for i, p := range ps {
-				name_p := strs.GoCamelCase(p.Name())
-				u := "Get" + name_p + "()"
+				a := w.get(m_by, p.Name()) + "()"
+				b := w.get(m_x, p.Name()) + "()"
 				switch p := p.(type) {
 				case (graph.Field):
 					// The same split the single-field case above makes. A
@@ -155,7 +159,7 @@ func (w *fileWork) xRcvPicks() {
 					// strings.
 					if p.Type().Decay() == ormpb.Type_TYPE_BYTES {
 						w.Pf("(%s(x.%s, v.%s))",
-							w.QualifiedGoIdent(protogen.GoImportPath("bytes").Ident("Equal")), u, u)
+							w.QualifiedGoIdent(protogen.GoImportPath("bytes").Ident("Equal")), a, b)
 						break
 					}
 
@@ -164,13 +168,13 @@ func (w *fileWork) xRcvPicks() {
 					// say the same thing. Two timestamps of the same instant
 					// are two messages.
 					if p.Type().Decay() == ormpb.Type_TYPE_MESSAGE {
-						w.Pf("(%s(x.%s, v.%s))", w.QualifiedGoIdent(protoEqual), u, u)
+						w.Pf("(%s(x.%s, v.%s))", w.QualifiedGoIdent(protoEqual), a, b)
 						break
 					}
 
-					w.Pf("(x.%s == v.%s)", u, u)
+					w.Pf("(x.%s == v.%s)", a, b)
 				case (graph.Edge):
-					w.Pf("(x.%s.Picks(v.%s))", u, u)
+					w.Pf("(x.%s.Picks(v.%s))", a, b)
 				default:
 					panic("unknown type of graph prop")
 				}

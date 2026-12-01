@@ -112,6 +112,19 @@ Options:
 | -------------- | -------------------- | ------------------------------------------------ |
 | `store.name`   | `store.g.go`         | Output filename of the server/client wiring.     |
 | `query.namer`  | `{{ .Name }}.g.go`   | Go text/template for the per-file query helpers. |
+| `default_api_level`, `apilevelM<file>` | `API_OPAQUE` | The API protoc-gen-go generates the messages with, given as protoc-gen-go takes it. |
+
+The helpers call the accessors protoc-gen-go wrote, and protoc-gen-go does not
+always name them `Get`, `Set` and `Has` before the field's name: a field named
+`build` is `GetBuild_`, and `Build_` in a builder, and with the hybrid API a
+field whose getter would be another field's name gets an underscore inside
+(`Get_Label` beside `get_label`). This plugin asks protogen for those names, as
+protoc-gen-go does, and the answer depends on the API level, which is an option
+of protoc-gen-go's. The opaque API is assumed where nothing says otherwise, so a
+schema on it needs nothing here; one on the hybrid API gives this plugin the
+same `default_api_level` or `apilevelM…` it gives protoc-gen-go. An `api_level`
+feature in the schema is read by both by itself. The open API has no setters
+and no builders, which the helpers need, and generation fails saying so.
 
 ## Structure
 
@@ -126,6 +139,7 @@ apps/query/app/
   x-pick.go             Pick()/Picks()/Select helpers (uses Type().Decay())
   x-select.go           WithSelect fluent builder
   x-json.go             Marshal/UnmarshalJSON
+internal/names/         what protoc-gen-go called a field's accessors, asked of protogen
 internal/strs/          protobuf name-casing helpers (vendored from protobuf-go)
 ```
 

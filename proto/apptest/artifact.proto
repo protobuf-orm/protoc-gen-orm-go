@@ -1,0 +1,40 @@
+edition = "2023";
+
+package apptest;
+
+import "orm.proto";
+
+option go_package = "github.com/protobuf-orm/protoc-gen-orm-go/internal/apptest";
+
+// Artifact has fields whose accessors are not `Get`, `Set` and `Has` before
+// their name in camel case, which is what this generator used to assume.
+// protoc-gen-go reserves `Build` for the builder, so `build` is `GetBuild_`,
+// `SetBuild_` and `Build_` in a `_builder`; and with the hybrid API, `label`
+// is `Get_Label` because `GetLabel` would be the name of the field after it.
+// Both are keys, so every helper this generator writes is written for them.
+message Artifact {
+  bytes id = 1 [(orm.field) = {
+    type: TYPE_UUID
+    key: true
+  }];
+
+  string build = 2;
+  string label = 3;
+  string get_label = 4 [(orm.field) = {unique: true}];
+
+  option (orm.message) = {
+    rpc: {add: {}, get: {}, patch: {}, erase: {}}
+    indexes: [
+      {
+        name: "build"
+        refs: [
+          {
+            name: "build"
+            number: 2
+          }
+        ]
+        unique: true
+      }
+    ]
+  };
+}

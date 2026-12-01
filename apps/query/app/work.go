@@ -7,6 +7,8 @@ import (
 	"github.com/protobuf-orm/protobuf-orm/graph"
 	"github.com/protobuf-orm/protobuf-orm/graph/gogen"
 	"github.com/protobuf-orm/protobuf-orm/ormpb"
+	"github.com/protobuf-orm/protoc-gen-orm-go/internal/names"
+	"github.com/protobuf-orm/protoc-gen-orm-go/internal/strs"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -14,11 +16,15 @@ import (
 type work struct {
 	// Qualified name of the identifier defined by this app.
 	idents map[protogen.GoIdent]bool
+
+	// What protoc-gen-go called the accessors of every message of the input.
+	names *names.Lookup
 }
 
-func newWork() *work {
+func newWork(names *names.Lookup) *work {
 	return &work{
 		idents: map[protogen.GoIdent]bool{},
+		names:  names,
 	}
 }
 
@@ -30,6 +36,9 @@ type fileWork struct {
 	pkg    protogen.GoImportPath
 
 	deferred []func()
+
+	// The first name that could not be answered; see [fileWork.field].
+	err error
 }
 
 func (w *work) newFileWork(file *protogen.GeneratedFile, entity graph.Entity) *fileWork {
@@ -65,6 +74,99 @@ func (w *fileWork) useGoTypeOf(p graph.Prop) string {
 
 func (w *fileWork) useGoType(d protoreflect.FieldDescriptor, t ormpb.Type) string {
 	return gogen.GoType(d, t, w.QualifiedGoIdent)
+}
+
+// msg is the full name of a message protoc-gen-orm-service writes for the
+// entity: its name with `suffix` after it, in the entity's package.
+func (w *fileWork) msg(suffix string) protoreflect.FullName {
+	return w.entity.FullName().Parent().Append(protoreflect.Name(w.entity.Name() + suffix))
+}
+
+// field is the field `name` of the message `msg`, or nil where what is
+// written for it is written the way it always was.
+//
+// That is where the message is a contract and is not among the input, or is
+// and has no such field: protoc-gen-orm-service writes the contracts in the
+// same run as this, and the plugins of one run read the input as it was when
+// it started, so the contracts this reads are the ones of the run before (see
+// .github/workflows/ci.yml). On the first run of a new entity there are none,
+// and on the first run after a key is added the reference has no field for it
+// yet. What is written then names what does not exist yet and is written again
+// by the next run, which reads the contracts this one wrote; failing instead
+// would fail every run, since a failed run writes no contract either.
+//
+// The entity's own message is not written by this run, so a field of it that
+// is not there is an error, and it names both.
+func (w *fileWork) field(msg protoreflect.FullName, name string) *protogen.Field {
+	f, err := w.root.names.Field(msg, protoreflect.Name(name))
+	if err != nil && msg == w.entity.FullName() {
+		w.fail(err)
+	}
+	return f
+}
+
+func (w *fileWork) fail(err error) {
+	if w.err == nil {
+		w.err = err
+	}
+}
+
+// accessor is the name of the accessor `method` -- Get, Set, Has or Clear --
+// of the field `name` of `msg`, as protoc-gen-go wrote it; or, where [field]
+// has none to ask, as this wrote it before it asked.
+func (w *fileWork) accessor(msg protoreflect.FullName, name string, method string) string {
+	f := w.field(msg, name)
+	if f == nil {
+		return method + strs.GoCamelCase(name)
+	}
+	v, err := names.Method(f, method)
+	if err != nil {
+		w.fail(err)
+	}
+	return v
+}
+
+func (w *fileWork) get(msg protoreflect.FullName, name string) string {
+	return w.accessor(msg, name, "Get")
+}
+
+func (w *fileWork) set(msg protoreflect.FullName, name string) string {
+	return w.accessor(msg, name, "Set")
+}
+
+// builderField is the name of the field `name` of `msg` in its `_builder`.
+func (w *fileWork) builderField(msg protoreflect.FullName, name string) string {
+	f := w.field(msg, name)
+	if f == nil {
+		return strs.GoCamelCase(name)
+	}
+	return f.BuilderFieldName()
+}
+
+// which is the name of the method that says which field of the oneof `name`
+// of `msg` is set.
+func (w *fileWork) which(msg protoreflect.FullName, name string) string {
+	// Always a contract's, whose oneof is there whenever the message is; see
+	// [fileWork.field].
+	o, _ := w.root.names.Oneof(msg, protoreflect.Name(name))
+	if o == nil {
+		return "Which" + strs.GoCamelCase(name)
+	}
+	v, err := names.Which(o)
+	if err != nil {
+		w.fail(err)
+	}
+	return v
+}
+
+// caseOf is the name of the constant that says the field `name` of a oneof of
+// `msg` is the one set.
+func (w *fileWork) caseOf(msg protoreflect.FullName, name string) string {
+	f := w.field(msg, name)
+	if f == nil {
+		return string(msg.Name()) + "_" + strs.GoCamelCase(name) + "_case"
+	}
+	return names.Case(f)
 }
 
 func (w *work) run(ctx context.Context, gf *protogen.GeneratedFile, entity graph.Entity) error {
@@ -111,5 +213,5 @@ func (w *work) run(ctx context.Context, gf *protogen.GeneratedFile, entity graph
 	for _, f := range fw.deferred {
 		f()
 	}
-	return nil
+	return fw.err
 }
