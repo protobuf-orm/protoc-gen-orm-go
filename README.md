@@ -146,7 +146,8 @@ internal/strs/          protobuf name-casing helpers (vendored from protobuf-go)
 Type mapping goes through the library's `graph.GoType`/`GoTypeOf` and
 `Type.Decay()`. Note `Decay()` now folds `TYPE_ENUM` into the integer category,
 so an enum-typed ref field generates a `v != 0` presence check rather than the
-(invalid) `v != nil`.
+(invalid) `v != nil`. A bool has no zero to check, since a false is a value: a
+bool with presence is checked with its `Has…`, and one without is always there.
 
 ## Development
 

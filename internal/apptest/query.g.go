@@ -25,6 +25,21 @@ func (x *Artifact) Ref() *ArtifactRef {
 			return ArtifactByBuild(v1)
 		}
 	}
+	{
+		v1 := x.GetProduct()
+		v2 := x.GetDevelopment()
+		v3 := x.GetOrdinal()
+		if len(v1) > 0 && v3 != 0 {
+			return ArtifactByUnit(v1, v2, v3)
+		}
+	}
+	{
+		v1 := x.GetPinned()
+		v2 := x.GetProduct()
+		if x.HasPinned() && len(v2) > 0 {
+			return ArtifactByPin(v1, v2)
+		}
+	}
 
 	return nil
 }
@@ -42,6 +57,15 @@ func (x *ArtifactRef) Picks(v *Artifact) bool {
 	case ArtifactRef_Build_case:
 		x := x.GetBuild_()
 		return (x.GetBuild_() == v.GetBuild_())
+	case ArtifactRef_Unit_case:
+		x := x.GetUnit()
+		return (x.GetProduct() == v.GetProduct()) &&
+			(x.GetDevelopment() == v.GetDevelopment()) &&
+			(x.GetOrdinal() == v.GetOrdinal())
+	case ArtifactRef_Pin_case:
+		x := x.GetPin()
+		return (x.GetPinned() == v.GetPinned()) &&
+			(x.GetProduct() == v.GetProduct())
 	default:
 		return false
 	}
@@ -83,6 +107,29 @@ func ArtifactByBuild(build string) *ArtifactRef {
 
 func ArtifactGetByBuild(build string) *ArtifactGetRequest {
 	return ArtifactGetRequest_builder{Ref: ArtifactByBuild(build)}.Build()
+}
+
+func ArtifactByUnit(product string, development bool, ordinal int32) *ArtifactRef {
+	x := &ArtifactRefByUnit{}
+	x.SetProduct(product)
+	x.SetDevelopment(development)
+	x.SetOrdinal(ordinal)
+	return ArtifactRef_builder{Unit: x}.Build()
+}
+
+func ArtifactGetByUnit(product string, development bool, ordinal int32) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByUnit(product, development, ordinal)}.Build()
+}
+
+func ArtifactByPin(pinned bool, product string) *ArtifactRef {
+	x := &ArtifactRefByPin{}
+	x.SetPinned(pinned)
+	x.SetProduct(product)
+	return ArtifactRef_builder{Pin: x}.Build()
+}
+
+func ArtifactGetByPin(pinned bool, product string) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByPin(pinned, product)}.Build()
 }
 
 func (x *ShiftRef) Pick() *ShiftGetRequest {
