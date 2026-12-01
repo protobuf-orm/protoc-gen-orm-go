@@ -28,10 +28,27 @@ message ArtifactAddRequest {
 	string build = 2;
 	string label = 3;
 	string get_label = 4;
+	string product = 5;
+	bool development = 6 [
+		features.field_presence = IMPLICIT
+	];
+	int32 ordinal = 7;
+	bool pinned = 8;
 }
 
 message ArtifactRefByBuild {
 	string build = 2;
+}
+
+message ArtifactRefByUnit {
+	string product = 5;
+	bool development = 6;
+	int32 ordinal = 7;
+}
+
+message ArtifactRefByPin {
+	bool pinned = 8;
+	string product = 5;
 }
 
 message ArtifactRef {
@@ -41,6 +58,8 @@ message ArtifactRef {
 		];
 		ArtifactRefByBuild build = 2;
 		string get_label = 4;
+		ArtifactRefByUnit unit = 5;
+		ArtifactRefByPin pin = 8;
 	}
 }
 
@@ -49,6 +68,10 @@ message ArtifactSelect {
 	bool build = 2;
 	bool label = 3;
 	bool get_label = 4;
+	bool product = 5;
+	bool development = 6;
+	bool ordinal = 7;
+	bool pinned = 8;
 }
 
 message ArtifactGetRequest {
@@ -76,6 +99,25 @@ message ArtifactPatchRequest {
 	// "leave it alone", so no value could have meant NULL. It wins
 	// outright: setting both this and get_label clears.
 	bool get_label_null = 9;
+	string product = 10;
+	// Clear product instead of writing it.
+	// It takes a field of its own because an unset value already means
+	// "leave it alone", so no value could have meant NULL. It wins
+	// outright: setting both this and product clears.
+	bool product_null = 11;
+	bool development = 12;
+	int32 ordinal = 14;
+	// Clear ordinal instead of writing it.
+	// It takes a field of its own because an unset value already means
+	// "leave it alone", so no value could have meant NULL. It wins
+	// outright: setting both this and ordinal clears.
+	bool ordinal_null = 15;
+	bool pinned = 16;
+	// Clear pinned instead of writing it.
+	// It takes a field of its own because an unset value already means
+	// "leave it alone", so no value could have meant NULL. It wins
+	// outright: setting both this and pinned clears.
+	bool pinned_null = 17;
 }
 
 message ArtifactEraseResponse {

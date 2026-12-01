@@ -34,16 +34,7 @@ func (w *fileWork) xRcvRef() {
 		switch p := p.(type) {
 		case (graph.Field):
 			u := "x." + w.get(w.entity.FullName(), p.Name()) + "()"
-			c := ""
-			switch p.Type().Decay() {
-			case ormpb.Type_TYPE_MESSAGE:
-				c = "v != nil"
-			case ormpb.Type_TYPE_BYTES, ormpb.Type_TYPE_STRING:
-				c = "len(v) > 0"
-			case ormpb.Type_TYPE_FLOAT, ormpb.Type_TYPE_INT, ormpb.Type_TYPE_UINT:
-				c = "v != 0"
-			}
-			w.P("	if v := ", u, "; ", c, " {")
+			w.P("	if v := ", u, "; ", w.present(p, "v"), " {")
 			w.P("		return ", w.xFnRefByField(p), "(v)")
 			w.P("	}")
 
@@ -64,16 +55,9 @@ func (w *fileWork) xRcvRef() {
 			vs := []string{}
 			for p := range p.Props() {
 				i++
-				c := ""
 				v := fmt.Sprintf("v%d", i)
-
-				switch p.Type().Decay() {
-				case ormpb.Type_TYPE_MESSAGE:
-					c = fmt.Sprintf("%s != nil", v)
-				case ormpb.Type_TYPE_BYTES, ormpb.Type_TYPE_STRING:
-					c = fmt.Sprintf("len(%s) > 0", v)
-				case ormpb.Type_TYPE_FLOAT, ormpb.Type_TYPE_INT, ormpb.Type_TYPE_UINT:
-					c = fmt.Sprintf("%s != 0", v)
+				if c := w.present(p, v); c != "true" {
+					cs = append(cs, c)
 				}
 
 				switch p.(type) {
@@ -83,8 +67,10 @@ func (w *fileWork) xRcvRef() {
 				default:
 					panic("unknown type of index prop")
 				}
-				cs = append(cs, c)
 				vs = append(vs, v)
+			}
+			if len(cs) == 0 {
+				cs = append(cs, "true")
 			}
 			w.P("		if ", strings.Join(cs, " && "), " {")
 			w.P("			return ", name_x+"By"+name_p, "(", strings.Join(vs, ", "), ")")
@@ -99,6 +85,34 @@ func (w *fileWork) xRcvRef() {
 	w.P("	return nil")
 	w.P("}")
 	w.P("")
+}
+
+// present is the condition under which `v`, the value the entity holds for
+// `p`, names a row in a reference: that it is not the zero of its kind, which
+// is what an unset field answers.
+//
+// Not for a bool, whose zero is a value: a reference by an index holding one
+// is as often to a false as to a true. Where the field has presence, it is
+// asked whether it was set; where it has none, a false is what the row holds
+// and there is nothing to ask, so the condition is "true". It was the empty
+// string, which made a condition that does not parse (#3).
+func (w *fileWork) present(p graph.Prop, v string) string {
+	switch p.Type().Decay() {
+	case ormpb.Type_TYPE_MESSAGE:
+		return v + " != nil"
+	case ormpb.Type_TYPE_BYTES, ormpb.Type_TYPE_STRING:
+		return "len(" + v + ") > 0"
+	case ormpb.Type_TYPE_FLOAT, ormpb.Type_TYPE_INT, ormpb.Type_TYPE_UINT:
+		return v + " != 0"
+	case ormpb.Type_TYPE_BOOL:
+		if p.Descriptor().HasPresence() {
+			return "x." + w.accessor(w.entity.FullName(), p.Name(), "Has") + "()"
+		}
+		return "true"
+	}
+
+	w.fail(fmt.Errorf("%s holds %s, of a kind a reference cannot be written for", p.FullName(), p.Type()))
+	return "false"
 }
 
 func (w *fileWork) xRcvPick() {

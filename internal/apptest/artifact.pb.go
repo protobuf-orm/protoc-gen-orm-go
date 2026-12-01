@@ -33,6 +33,10 @@ type Artifact struct {
 	xxx_hidden_Build       *string                `protobuf:"bytes,2,opt,name=build"`
 	xxx_hidden_Label       *string                `protobuf:"bytes,3,opt,name=label"`
 	xxx_hidden_GetLabel_   *string                `protobuf:"bytes,4,opt,name=get_label,json=getLabel"`
+	xxx_hidden_Product     *string                `protobuf:"bytes,5,opt,name=product"`
+	xxx_hidden_Development bool                   `protobuf:"varint,6,opt,name=development"`
+	xxx_hidden_Ordinal     int32                  `protobuf:"varint,7,opt,name=ordinal"`
+	xxx_hidden_Pinned      bool                   `protobuf:"varint,8,opt,name=pinned"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -101,27 +105,77 @@ func (x *Artifact) GetGetLabel() string {
 	return ""
 }
 
+func (x *Artifact) GetProduct() string {
+	if x != nil {
+		if x.xxx_hidden_Product != nil {
+			return *x.xxx_hidden_Product
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *Artifact) GetDevelopment() bool {
+	if x != nil {
+		return x.xxx_hidden_Development
+	}
+	return false
+}
+
+func (x *Artifact) GetOrdinal() int32 {
+	if x != nil {
+		return x.xxx_hidden_Ordinal
+	}
+	return 0
+}
+
+func (x *Artifact) GetPinned() bool {
+	if x != nil {
+		return x.xxx_hidden_Pinned
+	}
+	return false
+}
+
 func (x *Artifact) SetId(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *Artifact) SetBuild_(v string) {
 	x.xxx_hidden_Build = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
 }
 
 func (x *Artifact) SetLabel(v string) {
 	x.xxx_hidden_Label = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
 }
 
 func (x *Artifact) SetGetLabel(v string) {
 	x.xxx_hidden_GetLabel_ = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
+}
+
+func (x *Artifact) SetProduct(v string) {
+	x.xxx_hidden_Product = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
+}
+
+func (x *Artifact) SetDevelopment(v bool) {
+	x.xxx_hidden_Development = v
+}
+
+func (x *Artifact) SetOrdinal(v int32) {
+	x.xxx_hidden_Ordinal = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+}
+
+func (x *Artifact) SetPinned(v bool) {
+	x.xxx_hidden_Pinned = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
 }
 
 func (x *Artifact) HasId() bool {
@@ -152,6 +206,27 @@ func (x *Artifact) HasGetLabel() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *Artifact) HasProduct() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *Artifact) HasOrdinal() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *Artifact) HasPinned() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *Artifact) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -172,6 +247,21 @@ func (x *Artifact) ClearGetLabel() {
 	x.xxx_hidden_GetLabel_ = nil
 }
 
+func (x *Artifact) ClearProduct() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Product = nil
+}
+
+func (x *Artifact) ClearOrdinal() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Ordinal = 0
+}
+
+func (x *Artifact) ClearPinned() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Pinned = false
+}
+
 type Artifact_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -179,6 +269,13 @@ type Artifact_builder struct {
 	Build_   *string
 	Label    *string
 	GetLabel *string
+	// An index may hold a bool, and a false in it is a value and not an unset
+	// field (#3). `development` has no presence, as most fields of a schema do,
+	// so the row always holds one; `pinned` has, so whether it was set is asked.
+	Product     *string
+	Development bool
+	Ordinal     *int32
+	Pinned      *bool
 }
 
 func (b0 Artifact_builder) Build() *Artifact {
@@ -186,20 +283,33 @@ func (b0 Artifact_builder) Build() *Artifact {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Build_ != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
 		x.xxx_hidden_Build = b.Build_
 	}
 	if b.Label != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
 		x.xxx_hidden_Label = b.Label
 	}
 	if b.GetLabel != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_GetLabel_ = b.GetLabel
+	}
+	if b.Product != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
+		x.xxx_hidden_Product = b.Product
+	}
+	x.xxx_hidden_Development = b.Development
+	if b.Ordinal != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
+		x.xxx_hidden_Ordinal = *b.Ordinal
+	}
+	if b.Pinned != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		x.xxx_hidden_Pinned = *b.Pinned
 	}
 	return m0
 }
@@ -208,13 +318,23 @@ var File_apptest_artifact_proto protoreflect.FileDescriptor
 
 const file_apptest_artifact_proto_rawDesc = "" +
 	"\n" +
-	"\x16apptest/artifact.proto\x12\aapptest\x1a\torm.proto\"\x9f\x01\n" +
+	"\x16apptest/artifact.proto\x12\aapptest\x1a\torm.proto\"\xeb\x02\n" +
 	"\bArtifact\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\fB\b\xea\x82\x16\x04\x10@(\x01R\x02id\x12\x14\n" +
 	"\x05build\x18\x02 \x01(\tR\x05build\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12#\n" +
-	"\tget_label\x18\x04 \x01(\tB\x06\xea\x82\x16\x020\x01R\bgetLabel:(\xca\xfc\x15$\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a\x14\x12\x05build\x1a\t\n" +
-	"\x05build\x10\x020\x01B<Z:github.com/protobuf-orm/protoc-gen-orm-go/internal/apptestb\beditionsp\xe8\a"
+	"\tget_label\x18\x04 \x01(\tB\x06\xea\x82\x16\x020\x01R\bgetLabel\x12\x18\n" +
+	"\aproduct\x18\x05 \x01(\tR\aproduct\x12'\n" +
+	"\vdevelopment\x18\x06 \x01(\bB\x05\xaa\x01\x02\b\x02R\vdevelopment\x12\x18\n" +
+	"\aordinal\x18\a \x01(\x05R\aordinal\x12\x16\n" +
+	"\x06pinned\x18\b \x01(\bR\x06pinned:\x7f\xca\xfc\x15{\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a\x14\x12\x05build\x1a\t\n" +
+	"\x05build\x10\x020\x01\x1a3\x12\x04unit\x1a\v\n" +
+	"\aproduct\x10\x05\x1a\x0f\n" +
+	"\vdevelopment\x10\x06\x1a\v\n" +
+	"\aordinal\x10\a0\x01\x1a \x12\x03pin\x1a\n" +
+	"\n" +
+	"\x06pinned\x10\b\x1a\v\n" +
+	"\aproduct\x10\x050\x01B<Z:github.com/protobuf-orm/protoc-gen-orm-go/internal/apptestb\beditionsp\xe8\a"
 
 var file_apptest_artifact_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_apptest_artifact_proto_goTypes = []any{
