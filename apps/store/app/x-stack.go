@@ -122,8 +122,12 @@ func (w *Work) xStackOverlay() {
 	w.P("//	type Server struct {")
 	w.P("//		", w.Package.Ident("Overlay"))
 	w.P("//	}")
-	w.P("//")
-	w.P("//	func (s Server) ", w.Entities[0].Name(), "() ", w.Package.Ident(w.Entities[0].Name()+"ServiceServer"), " { ... }")
+	// An app always has an entity to show this with; the store written for
+	// none, to read its members off ([Members]), goes without the example.
+	if len(w.Entities) > 0 {
+		w.P("//")
+		w.P("//	func (s Server) ", w.Entities[0].Name(), "() ", w.Package.Ident(w.Entities[0].Name()+"ServiceServer"), " { ... }")
+	}
 	w.P("type Overlay struct {")
 	w.P("	Server")
 	w.P("}")

@@ -57,13 +57,20 @@ func (a *App) Run(ctx context.Context, p *protogen.Plugin, g *graph.Graph) error
 		Package:  f.GoImportPath,
 	}
 
+	w.write()
+
+	return nil
+}
+
+// write is everything the store is, after the file's header: what [Run]
+// writes for an app, and what [Members] writes for no entity to read the
+// store's own declarations off it.
+func (w *Work) write() {
 	w.xServerInterface()
 	w.xUnimplementedServerStruct()
 	w.xStaticServerStruct()
 	w.xClient()
 	w.xStack()
-
-	return nil
 }
 
 func (a *App) newGeneratedFile(p *protogen.Plugin, g *graph.Graph) (*protogen.GeneratedFile, *protogen.File) {
