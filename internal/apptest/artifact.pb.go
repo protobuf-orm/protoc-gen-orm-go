@@ -37,6 +37,16 @@ type Artifact struct {
 	xxx_hidden_Development bool                   `protobuf:"varint,6,opt,name=development"`
 	xxx_hidden_Ordinal     int32                  `protobuf:"varint,7,opt,name=ordinal"`
 	xxx_hidden_Pinned      bool                   `protobuf:"varint,8,opt,name=pinned"`
+	xxx_hidden_Serial      int64                  `protobuf:"varint,9,opt,name=serial"`
+	xxx_hidden_Revision    uint32                 `protobuf:"varint,10,opt,name=revision"`
+	xxx_hidden_Slot        int32                  `protobuf:"varint,11,opt,name=slot"`
+	xxx_hidden_Weight      float64                `protobuf:"fixed64,12,opt,name=weight"`
+	xxx_hidden_Column      uint32                 `protobuf:"varint,13,opt,name=column"`
+	xxx_hidden_Row         uint32                 `protobuf:"varint,14,opt,name=row"`
+	xxx_hidden_Archived    bool                   `protobuf:"varint,15,opt,name=archived"`
+	xxx_hidden_Locked      bool                   `protobuf:"varint,16,opt,name=locked"`
+	xxx_hidden_Batch       *string                `protobuf:"bytes,17,opt,name=batch"`
+	xxx_hidden_Primary     bool                   `protobuf:"varint,18,opt,name=primary"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -136,32 +146,105 @@ func (x *Artifact) GetPinned() bool {
 	return false
 }
 
+func (x *Artifact) GetSerial() int64 {
+	if x != nil {
+		return x.xxx_hidden_Serial
+	}
+	return 0
+}
+
+func (x *Artifact) GetRevision() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Revision
+	}
+	return 0
+}
+
+func (x *Artifact) GetSlot() int32 {
+	if x != nil {
+		return x.xxx_hidden_Slot
+	}
+	return 0
+}
+
+func (x *Artifact) GetWeight() float64 {
+	if x != nil {
+		return x.xxx_hidden_Weight
+	}
+	return 0
+}
+
+func (x *Artifact) GetColumn() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Column
+	}
+	return 0
+}
+
+func (x *Artifact) GetRow() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Row
+	}
+	return 0
+}
+
+func (x *Artifact) GetArchived() bool {
+	if x != nil {
+		return x.xxx_hidden_Archived
+	}
+	return false
+}
+
+func (x *Artifact) GetLocked() bool {
+	if x != nil {
+		return x.xxx_hidden_Locked
+	}
+	return false
+}
+
+func (x *Artifact) GetBatch() string {
+	if x != nil {
+		if x.xxx_hidden_Batch != nil {
+			return *x.xxx_hidden_Batch
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *Artifact) GetPrimary() bool {
+	if x != nil {
+		return x.xxx_hidden_Primary
+	}
+	return false
+}
+
 func (x *Artifact) SetId(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
 	x.xxx_hidden_Id = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 18)
 }
 
 func (x *Artifact) SetBuild_(v string) {
 	x.xxx_hidden_Build = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 18)
 }
 
 func (x *Artifact) SetLabel(v string) {
 	x.xxx_hidden_Label = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 18)
 }
 
 func (x *Artifact) SetGetLabel(v string) {
 	x.xxx_hidden_GetLabel_ = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 18)
 }
 
 func (x *Artifact) SetProduct(v string) {
 	x.xxx_hidden_Product = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 18)
 }
 
 func (x *Artifact) SetDevelopment(v bool) {
@@ -170,12 +253,55 @@ func (x *Artifact) SetDevelopment(v bool) {
 
 func (x *Artifact) SetOrdinal(v int32) {
 	x.xxx_hidden_Ordinal = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 18)
 }
 
 func (x *Artifact) SetPinned(v bool) {
 	x.xxx_hidden_Pinned = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 18)
+}
+
+func (x *Artifact) SetSerial(v int64) {
+	x.xxx_hidden_Serial = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 18)
+}
+
+func (x *Artifact) SetRevision(v uint32) {
+	x.xxx_hidden_Revision = v
+}
+
+func (x *Artifact) SetSlot(v int32) {
+	x.xxx_hidden_Slot = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 18)
+}
+
+func (x *Artifact) SetWeight(v float64) {
+	x.xxx_hidden_Weight = v
+}
+
+func (x *Artifact) SetColumn(v uint32) {
+	x.xxx_hidden_Column = v
+}
+
+func (x *Artifact) SetRow(v uint32) {
+	x.xxx_hidden_Row = v
+}
+
+func (x *Artifact) SetArchived(v bool) {
+	x.xxx_hidden_Archived = v
+}
+
+func (x *Artifact) SetLocked(v bool) {
+	x.xxx_hidden_Locked = v
+}
+
+func (x *Artifact) SetBatch(v string) {
+	x.xxx_hidden_Batch = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 18)
+}
+
+func (x *Artifact) SetPrimary(v bool) {
+	x.xxx_hidden_Primary = v
 }
 
 func (x *Artifact) HasId() bool {
@@ -227,6 +353,27 @@ func (x *Artifact) HasPinned() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
+func (x *Artifact) HasSerial() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
+func (x *Artifact) HasSlot() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *Artifact) HasBatch() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
+}
+
 func (x *Artifact) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -262,6 +409,21 @@ func (x *Artifact) ClearPinned() {
 	x.xxx_hidden_Pinned = false
 }
 
+func (x *Artifact) ClearSerial() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_Serial = 0
+}
+
+func (x *Artifact) ClearSlot() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_Slot = 0
+}
+
+func (x *Artifact) ClearBatch() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
+	x.xxx_hidden_Batch = nil
+}
+
 type Artifact_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -276,6 +438,27 @@ type Artifact_builder struct {
 	Development bool
 	Ordinal     *int32
 	Pinned      *bool
+	// And an integer in an index of more than one field is a value at zero
+	// (#8): `ordinal` has presence, so whether it was set is asked; `revision`
+	// has none, so the row always holds one and `label` says whether the index
+	// is set. An integer that is the whole key, `serial` and the index `slot`,
+	// is not a key at zero.
+	Serial   *int64
+	Revision uint32
+	Slot     *int32
+	// An index none of whose parts has a condition is set when any part is not
+	// its zero: `cell` over two integers and `state` over two bools, none of
+	// them with presence. `weight` is a float without presence, in `load` beside
+	// `batch`, a string, which decides.
+	Weight   float64
+	Column   uint32
+	Row      uint32
+	Archived bool
+	Locked   bool
+	Batch    *string
+	// A unique bool by itself, without presence, is a key only when it is true:
+	// an empty message names nothing by any key.
+	Primary bool
 }
 
 func (b0 Artifact_builder) Build() *Artifact {
@@ -283,34 +466,53 @@ func (b0 Artifact_builder) Build() *Artifact {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 18)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Build_ != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 18)
 		x.xxx_hidden_Build = b.Build_
 	}
 	if b.Label != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 18)
 		x.xxx_hidden_Label = b.Label
 	}
 	if b.GetLabel != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 18)
 		x.xxx_hidden_GetLabel_ = b.GetLabel
 	}
 	if b.Product != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 18)
 		x.xxx_hidden_Product = b.Product
 	}
 	x.xxx_hidden_Development = b.Development
 	if b.Ordinal != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 18)
 		x.xxx_hidden_Ordinal = *b.Ordinal
 	}
 	if b.Pinned != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 18)
 		x.xxx_hidden_Pinned = *b.Pinned
 	}
+	if b.Serial != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 18)
+		x.xxx_hidden_Serial = *b.Serial
+	}
+	x.xxx_hidden_Revision = b.Revision
+	if b.Slot != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 18)
+		x.xxx_hidden_Slot = *b.Slot
+	}
+	x.xxx_hidden_Weight = b.Weight
+	x.xxx_hidden_Column = b.Column
+	x.xxx_hidden_Row = b.Row
+	x.xxx_hidden_Archived = b.Archived
+	x.xxx_hidden_Locked = b.Locked
+	if b.Batch != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 18)
+		x.xxx_hidden_Batch = b.Batch
+	}
+	x.xxx_hidden_Primary = b.Primary
 	return m0
 }
 
@@ -318,7 +520,7 @@ var File_apptest_artifact_proto protoreflect.FileDescriptor
 
 const file_apptest_artifact_proto_rawDesc = "" +
 	"\n" +
-	"\x16apptest/artifact.proto\x12\aapptest\x1a\torm.proto\"\xeb\x02\n" +
+	"\x16apptest/artifact.proto\x12\aapptest\x1a\torm.proto\"\xba\x06\n" +
 	"\bArtifact\x12\x18\n" +
 	"\x02id\x18\x01 \x01(\fB\b\xea\x82\x16\x04\x10@(\x01R\x02id\x12\x14\n" +
 	"\x05build\x18\x02 \x01(\tR\x05build\x12\x14\n" +
@@ -327,14 +529,38 @@ const file_apptest_artifact_proto_rawDesc = "" +
 	"\aproduct\x18\x05 \x01(\tR\aproduct\x12'\n" +
 	"\vdevelopment\x18\x06 \x01(\bB\x05\xaa\x01\x02\b\x02R\vdevelopment\x12\x18\n" +
 	"\aordinal\x18\a \x01(\x05R\aordinal\x12\x16\n" +
-	"\x06pinned\x18\b \x01(\bR\x06pinned:\x7f\xca\xfc\x15{\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a\x14\x12\x05build\x1a\t\n" +
+	"\x06pinned\x18\b \x01(\bR\x06pinned\x12\x1e\n" +
+	"\x06serial\x18\t \x01(\x03B\x06\xea\x82\x16\x020\x01R\x06serial\x12!\n" +
+	"\brevision\x18\n" +
+	" \x01(\rB\x05\xaa\x01\x02\b\x02R\brevision\x12\x12\n" +
+	"\x04slot\x18\v \x01(\x05R\x04slot\x12\x1d\n" +
+	"\x06weight\x18\f \x01(\x01B\x05\xaa\x01\x02\b\x02R\x06weight\x12\x1d\n" +
+	"\x06column\x18\r \x01(\rB\x05\xaa\x01\x02\b\x02R\x06column\x12\x17\n" +
+	"\x03row\x18\x0e \x01(\rB\x05\xaa\x01\x02\b\x02R\x03row\x12!\n" +
+	"\barchived\x18\x0f \x01(\bB\x05\xaa\x01\x02\b\x02R\barchived\x12\x1d\n" +
+	"\x06locked\x18\x10 \x01(\bB\x05\xaa\x01\x02\b\x02R\x06locked\x12\x14\n" +
+	"\x05batch\x18\x11 \x01(\tR\x05batch\x12%\n" +
+	"\aprimary\x18\x12 \x01(\bB\v\xea\x82\x16\x020\x01\xaa\x01\x02\b\x02R\aprimary:\xa0\x02\xca\xfc\x15\x9b\x02\x12\f\x82\x01\x00\x8a\x01\x00\x92\x01\x00\x9a\x01\x00\x1a\x14\x12\x05build\x1a\t\n" +
 	"\x05build\x10\x020\x01\x1a3\x12\x04unit\x1a\v\n" +
 	"\aproduct\x10\x05\x1a\x0f\n" +
 	"\vdevelopment\x10\x06\x1a\v\n" +
 	"\aordinal\x10\a0\x01\x1a \x12\x03pin\x1a\n" +
 	"\n" +
 	"\x06pinned\x10\b\x1a\v\n" +
-	"\aproduct\x10\x050\x01B<Z:github.com/protobuf-orm/protoc-gen-orm-go/internal/apptestb\beditionsp\xe8\a"
+	"\aproduct\x10\x050\x01\x1a%\x12\brevision\x1a\f\n" +
+	"\brevision\x10\n" +
+	"\x1a\t\n" +
+	"\x05label\x10\x030\x01\x1a\x12\x12\x04slot\x1a\b\n" +
+	"\x04slot\x10\v0\x01\x1a\x1f\x12\x04load\x1a\n" +
+	"\n" +
+	"\x06weight\x10\f\x1a\t\n" +
+	"\x05batch\x10\x110\x01\x1a\x1d\x12\x04cell\x1a\n" +
+	"\n" +
+	"\x06column\x10\r\x1a\a\n" +
+	"\x03row\x10\x0e0\x01\x1a#\x12\x05state\x1a\f\n" +
+	"\barchived\x10\x0f\x1a\n" +
+	"\n" +
+	"\x06locked\x10\x100\x01B<Z:github.com/protobuf-orm/protoc-gen-orm-go/internal/apptestb\beditionsp\xe8\a"
 
 var file_apptest_artifact_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_apptest_artifact_proto_goTypes = []any{

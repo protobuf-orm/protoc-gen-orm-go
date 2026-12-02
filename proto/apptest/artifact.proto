@@ -30,6 +30,33 @@ message Artifact {
   int32 ordinal = 7;
   bool pinned = 8;
 
+  // And an integer in an index of more than one field is a value at zero
+  // (#8): `ordinal` has presence, so whether it was set is asked; `revision`
+  // has none, so the row always holds one and `label` says whether the index
+  // is set. An integer that is the whole key, `serial` and the index `slot`,
+  // is not a key at zero.
+  int64 serial = 9 [(orm.field) = {unique: true}];
+  uint32 revision = 10 [features.field_presence = IMPLICIT];
+  int32 slot = 11;
+
+  // An index none of whose parts has a condition is set when any part is not
+  // its zero: `cell` over two integers and `state` over two bools, none of
+  // them with presence. `weight` is a float without presence, in `load` beside
+  // `batch`, a string, which decides.
+  double weight = 12 [features.field_presence = IMPLICIT];
+  uint32 column = 13 [features.field_presence = IMPLICIT];
+  uint32 row = 14 [features.field_presence = IMPLICIT];
+  bool archived = 15 [features.field_presence = IMPLICIT];
+  bool locked = 16 [features.field_presence = IMPLICIT];
+  string batch = 17;
+
+  // A unique bool by itself, without presence, is a key only when it is true:
+  // an empty message names nothing by any key.
+  bool primary = 18 [
+    features.field_presence = IMPLICIT,
+    (orm.field) = {unique: true}
+  ];
+
   option (orm.message) = {
     rpc: {add: {}, get: {}, patch: {}, erase: {}}
     indexes: [
@@ -76,6 +103,73 @@ message Artifact {
           {
             name: "product"
             number: 5
+          }
+        ]
+        unique: true
+      },
+      // The revisions of a label, from 0.
+      {
+        name: "revision"
+        refs: [
+          {
+            name: "revision"
+            number: 10
+          },
+          {
+            name: "label"
+            number: 3
+          }
+        ]
+        unique: true
+      },
+      {
+        name: "slot"
+        refs: [
+          {
+            name: "slot"
+            number: 11
+          }
+        ]
+        unique: true
+      },
+      {
+        name: "load"
+        refs: [
+          {
+            name: "weight"
+            number: 12
+          },
+          {
+            name: "batch"
+            number: 17
+          }
+        ]
+        unique: true
+      },
+      {
+        name: "cell"
+        refs: [
+          {
+            name: "column"
+            number: 13
+          },
+          {
+            name: "row"
+            number: 14
+          }
+        ]
+        unique: true
+      },
+      {
+        name: "state"
+        refs: [
+          {
+            name: "archived"
+            number: 15
+          },
+          {
+            name: "locked"
+            number: 16
           }
         ]
         unique: true

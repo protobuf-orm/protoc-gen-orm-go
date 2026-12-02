@@ -34,6 +34,30 @@ message ArtifactAddRequest {
 	];
 	int32 ordinal = 7;
 	bool pinned = 8;
+	int64 serial = 9;
+	uint32 revision = 10 [
+		features.field_presence = IMPLICIT
+	];
+	int32 slot = 11;
+	double weight = 12 [
+		features.field_presence = IMPLICIT
+	];
+	uint32 column = 13 [
+		features.field_presence = IMPLICIT
+	];
+	uint32 row = 14 [
+		features.field_presence = IMPLICIT
+	];
+	bool archived = 15 [
+		features.field_presence = IMPLICIT
+	];
+	bool locked = 16 [
+		features.field_presence = IMPLICIT
+	];
+	string batch = 17;
+	bool primary = 18 [
+		features.field_presence = IMPLICIT
+	];
 }
 
 message ArtifactRefByBuild {
@@ -51,6 +75,30 @@ message ArtifactRefByPin {
 	string product = 5;
 }
 
+message ArtifactRefByRevision {
+	uint32 revision = 10;
+	string label = 3;
+}
+
+message ArtifactRefBySlot {
+	int32 slot = 11;
+}
+
+message ArtifactRefByLoad {
+	double weight = 12;
+	string batch = 17;
+}
+
+message ArtifactRefByCell {
+	uint32 column = 13;
+	uint32 row = 14;
+}
+
+message ArtifactRefByState {
+	bool archived = 15;
+	bool locked = 16;
+}
+
 message ArtifactRef {
 	oneof key {
 		bytes id = 1 [
@@ -60,6 +108,13 @@ message ArtifactRef {
 		string get_label = 4;
 		ArtifactRefByUnit unit = 5;
 		ArtifactRefByPin pin = 8;
+		int64 serial = 9;
+		ArtifactRefByRevision revision = 10;
+		ArtifactRefBySlot slot = 11;
+		ArtifactRefByLoad load = 12;
+		ArtifactRefByCell cell = 13;
+		ArtifactRefByState state = 15;
+		bool primary = 18;
 	}
 }
 
@@ -72,6 +127,16 @@ message ArtifactSelect {
 	bool development = 6;
 	bool ordinal = 7;
 	bool pinned = 8;
+	bool serial = 9;
+	bool revision = 10;
+	bool slot = 11;
+	bool weight = 12;
+	bool column = 13;
+	bool row = 14;
+	bool archived = 15;
+	bool locked = 16;
+	bool batch = 17;
+	bool primary = 18;
 }
 
 message ArtifactGetRequest {
@@ -118,6 +183,31 @@ message ArtifactPatchRequest {
 	// "leave it alone", so no value could have meant NULL. It wins
 	// outright: setting both this and pinned clears.
 	bool pinned_null = 17;
+	int64 serial = 18;
+	// Clear serial instead of writing it.
+	// It takes a field of its own because an unset value already means
+	// "leave it alone", so no value could have meant NULL. It wins
+	// outright: setting both this and serial clears.
+	bool serial_null = 19;
+	uint32 revision = 20;
+	int32 slot = 22;
+	// Clear slot instead of writing it.
+	// It takes a field of its own because an unset value already means
+	// "leave it alone", so no value could have meant NULL. It wins
+	// outright: setting both this and slot clears.
+	bool slot_null = 23;
+	double weight = 24;
+	uint32 column = 26;
+	uint32 row = 28;
+	bool archived = 30;
+	bool locked = 32;
+	string batch = 34;
+	// Clear batch instead of writing it.
+	// It takes a field of its own because an unset value already means
+	// "leave it alone", so no value could have meant NULL. It wins
+	// outright: setting both this and batch clears.
+	bool batch_null = 35;
+	bool primary = 36;
 }
 
 message ArtifactEraseResponse {

@@ -34,7 +34,7 @@ func (w *fileWork) xRcvRef() {
 		switch p := p.(type) {
 		case (graph.Field):
 			u := "x." + w.get(w.entity.FullName(), p.Name()) + "()"
-			w.P("	if v := ", u, "; ", w.present(p, "v"), " {")
+			w.P("	if v := ", u, "; ", w.present(p, "v", true), " {")
 			w.P("		return ", w.xFnRefByField(p), "(v)")
 			w.P("	}")
 
@@ -43,6 +43,7 @@ func (w *fileWork) xRcvRef() {
 
 		case (graph.Index):
 			w.P("	{")
+			alone := len(slices.Collect(p.Props())) == 1
 			i := 0
 			for p := range p.Props() {
 				i++
@@ -52,12 +53,15 @@ func (w *fileWork) xRcvRef() {
 
 			i = 0
 			cs := []string{}
+			zs := []string{}
 			vs := []string{}
 			for p := range p.Props() {
 				i++
 				v := fmt.Sprintf("v%d", i)
-				if c := w.present(p, v); c != "true" {
+				if c := w.present(p, v, alone); c != "true" {
 					cs = append(cs, c)
+				} else {
+					zs = append(zs, w.nonzero(p, v))
 				}
 
 				switch p.(type) {
@@ -69,8 +73,10 @@ func (w *fileWork) xRcvRef() {
 				}
 				vs = append(vs, v)
 			}
+			// No part says whether the index is set, so it is set when any
+			// part is not its zero; see [fileWork.present].
 			if len(cs) == 0 {
-				cs = append(cs, "true")
+				cs = append(cs, strings.Join(zs, " || "))
 			}
 			w.P("		if ", strings.Join(cs, " && "), " {")
 			w.P("			return ", name_x+"By"+name_p, "(", strings.Join(vs, ", "), ")")
@@ -89,30 +95,75 @@ func (w *fileWork) xRcvRef() {
 
 // present is the condition under which `v`, the value the entity holds for
 // `p`, names a row in a reference: that it is not the zero of its kind, which
-// is what an unset field answers.
+// is what an unset field answers. `alone` is whether `p` is the whole key: a
+// unique field, or an index of that one field. "true" is no condition.
 //
 // Not for a bool, whose zero is a value: a reference by an index holding one
 // is as often to a false as to a true. Where the field has presence, it is
 // asked whether it was set; where it has none, a false is what the row holds
-// and there is nothing to ask, so the condition is "true". It was the empty
-// string, which made a condition that does not parse (#3).
-func (w *fileWork) present(p graph.Prop, v string) string {
+// and there is nothing to ask. It was the empty string, which made a
+// condition that does not parse (#3).
+//
+// Nor for an integer or a float in an index of more than one field, for the
+// same reason: a unit with ordinal 0 is a row the index finds, and was not
+// named by it (#8). It is asked as a bool is, by its `Has` where it has
+// presence, and not at all where it has none. An integer or a float that is
+// the whole key keeps `!= 0`: with no other part to say the key is meant, a
+// zero there has to keep meaning "not said", or every row would be named by
+// that key. So with a bool without presence that is the whole key: it is a
+// key only when it is true, `v`, and never "true" outright, which named a row
+// by it from an empty message. With presence, its `Has` decides, as anywhere.
+// An enum keeps `!= 0` everywhere: its zero is the unspecified value, by the
+// schema's own convention.
+//
+// An index is set only when one of its parts says so, and the parts without
+// a condition say nothing: where it has a part with one, a string, an edge
+// or a field with presence, that part decides. Where it has none, the index
+// is set when any part is not its zero (see [fileWork.nonzero]), so an empty
+// message names nothing by it. The row that holds the zero in every part is
+// then not named by the index either, and only presence on one of its fields
+// can mend that. It was `if true`, which named a row at its zeros from a
+// message that said nothing.
+func (w *fileWork) present(p graph.Prop, v string, alone bool) string {
 	switch p.Type().Decay() {
 	case ormpb.Type_TYPE_MESSAGE:
 		return v + " != nil"
 	case ormpb.Type_TYPE_BYTES, ormpb.Type_TYPE_STRING:
 		return "len(" + v + ") > 0"
-	case ormpb.Type_TYPE_FLOAT, ormpb.Type_TYPE_INT, ormpb.Type_TYPE_UINT:
-		return v + " != 0"
-	case ormpb.Type_TYPE_BOOL:
-		if p.Descriptor().HasPresence() {
-			return "x." + w.accessor(w.entity.FullName(), p.Name(), "Has") + "()"
+	case ormpb.Type_TYPE_INT, ormpb.Type_TYPE_UINT, ormpb.Type_TYPE_FLOAT:
+		if alone || p.Type() == ormpb.Type_TYPE_ENUM {
+			return v + " != 0"
 		}
-		return "true"
+		return w.has(p)
+	case ormpb.Type_TYPE_BOOL:
+		if c := w.has(p); c != "true" || !alone {
+			return c
+		}
+		return v
 	}
 
 	w.fail(fmt.Errorf("%s holds %s, of a kind a reference cannot be written for", p.FullName(), p.Type()))
 	return "false"
+}
+
+// has is the condition under which a field whose zero is a value is set: its
+// `Has` where it has presence, and "true", none, where it has none; see
+// [fileWork.present].
+func (w *fileWork) has(p graph.Prop) string {
+	if p.Descriptor().HasPresence() {
+		return "x." + w.accessor(w.entity.FullName(), p.Name(), "Has") + "()"
+	}
+	return "true"
+}
+
+// nonzero is whether `v`, a part of an index for which [fileWork.present]
+// asks nothing, is not its zero: an integer, a float or a bool without
+// presence.
+func (w *fileWork) nonzero(p graph.Prop, v string) string {
+	if p.Type().Decay() == ormpb.Type_TYPE_BOOL {
+		return v
+	}
+	return v + " != 0"
 }
 
 func (w *fileWork) xRcvPick() {
