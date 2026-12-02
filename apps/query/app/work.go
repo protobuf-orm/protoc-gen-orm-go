@@ -35,6 +35,9 @@ type fileWork struct {
 	entity graph.Entity
 	pkg    protogen.GoImportPath
 
+	// The keys that name a row in the entity's reference; see [refKeys].
+	keys []graph.Elem
+
 	deferred []func()
 
 	// The first name that could not be answered; see [fileWork.field].
@@ -169,8 +172,41 @@ func (w *fileWork) caseOf(msg protoreflect.FullName, name string) string {
 	return names.Case(f)
 }
 
-func (w *work) run(ctx context.Context, gf *protogen.GeneratedFile, entity graph.Entity) error {
+// refKeys answers the keys that are a member of the entity's reference, in
+// the order the entity has them: [graph.Entity.Keys] less the hidden indexes.
+// It is the set protoc-gen-orm-service writes the reference from, and read the
+// way it reads it, so that what this writes for a key -- `Ref`, `Picks`, the
+// `By…` and `GetBy…` constructors -- is written for the members the reference
+// has and for no other. A hidden index is written to the schema but is not a
+// way to name a row: it has no member and no `RefBy…` message, and so nothing
+// here either.
+//
+// A unique edge is refused, as protoc-gen-orm-service refuses it: neither
+// writes an edge as a way to name a row. It was a panic here.
+func refKeys(entity graph.Entity) ([]graph.Elem, error) {
+	vs := []graph.Elem{}
+	for p := range entity.Keys() {
+		switch p := p.(type) {
+		case graph.Field:
+		case graph.Edge:
+			return nil, fmt.Errorf("%s.%s: the edge is unique, and this generator does not write an edge as a way to name a row", entity.FullName(), p.Name())
+		case graph.Index:
+			if p.IsHidden() {
+				continue
+			}
+		default:
+			panic("unknown type of graph prop")
+		}
+		vs = append(vs, p)
+	}
+	return vs, nil
+}
+
+// run writes the helpers of `entity`, whose reference has the members `keys`;
+// see [refKeys].
+func (w *work) run(ctx context.Context, gf *protogen.GeneratedFile, entity graph.Entity, keys []graph.Elem) error {
 	fw := w.newFileWork(gf, entity)
+	fw.keys = keys
 
 	// What answers or takes a GetRequest, or its Select, is written only
 	// where there is a Get: protoc-gen-orm-service writes those messages for
@@ -188,16 +224,13 @@ func (w *work) run(ctx context.Context, gf *protogen.GeneratedFile, entity graph
 	if get {
 		fw.xRcvWithSelect()
 	}
-	for p := range entity.Keys() {
+	for _, p := range fw.keys {
 		switch p := p.(type) {
 		case graph.Field:
 			fw.xFnRefByField(p)
 			if get {
 				fw.xFnGetByField(p)
 			}
-
-		case graph.Edge:
-			panic("ref for edge not implemented")
 
 		case graph.Index:
 			fw.xFnRefByIndex(p)

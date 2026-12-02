@@ -28,7 +28,7 @@ func (w *fileWork) xRcvRef() {
 	name_x := w.entity.Name()
 
 	w.P("func (x ", "*"+name_x, ") Ref() ", "*"+name_x+"Ref", " {")
-	for p := range w.entity.Keys() {
+	for _, p := range w.keys {
 		name_p := strs.GoCamelCase(p.Name())
 
 		switch p := p.(type) {
@@ -37,9 +37,6 @@ func (w *fileWork) xRcvRef() {
 			w.P("	if v := ", u, "; ", w.present(p, "v", true), " {")
 			w.P("		return ", w.xFnRefByField(p), "(v)")
 			w.P("	}")
-
-		case (graph.Edge):
-			panic("pick for edge not implemented")
 
 		case (graph.Index):
 			w.P("	{")
@@ -185,7 +182,7 @@ func (w *fileWork) xRcvPicks() {
 
 	w.P("func (x ", "*"+x_ref, ") Picks(v ", "*"+name_x, ") bool {")
 	w.P("	switch x.", w.which(m_ref, "key"), "() {")
-	for p := range w.entity.Keys() {
+	for _, p := range w.keys {
 		w.P("	case ", w.caseOf(m_ref, p.Name()), ":")
 		switch p := p.(type) {
 		case (graph.Field):
@@ -199,9 +196,6 @@ func (w *fileWork) xRcvPicks() {
 			default:
 				w.P("		return ", a, " == ", b)
 			}
-
-		case (graph.Edge):
-			panic("pick for edge not implemented")
 
 		case (graph.Index):
 			// The reference holds the index's own message, whose fields are

@@ -269,6 +269,71 @@ func ArtifactGetByState(archived bool, locked bool) *ArtifactGetRequest {
 	return ArtifactGetRequest_builder{Ref: ArtifactByState(archived, locked)}.Build()
 }
 
+func (x *LotRef) Pick() *LotGetRequest {
+	return LotGetRequest_builder{Ref: x}.Build()
+}
+
+func (x *Lot) Ref() *LotRef {
+	if v := x.GetId(); len(v) > 0 {
+		return LotById(v)
+	}
+	{
+		v1 := x.GetProduct()
+		v2 := x.GetOrdinal()
+		if len(v1) > 0 {
+			return LotByUnit(v1, v2)
+		}
+	}
+
+	return nil
+}
+
+func (x *Lot) Pick() *LotGetRequest {
+	return x.Ref().Pick()
+}
+
+func (x *LotRef) Picks(v *Lot) bool {
+	switch x.WhichKey() {
+	case LotRef_Id_case:
+		return x.GetId() == v.GetId()
+	case LotRef_Unit_case:
+		x := x.GetUnit()
+		return (x.GetProduct() == v.GetProduct()) &&
+			(x.GetOrdinal() == v.GetOrdinal())
+	default:
+		return false
+	}
+}
+
+func (x *LotGetRequest) WithSelect(f func(s *LotSelect)) *LotGetRequest {
+	if !x.HasSelect() {
+		x.SetSelect(&LotSelect{})
+	}
+	f(x.GetSelect())
+	return x
+}
+
+func LotById(v string) *LotRef {
+	x := &LotRef{}
+	x.SetId(v)
+	return x
+}
+
+func LotGetById(v string) *LotGetRequest {
+	return LotGetRequest_builder{Ref: LotById(v)}.Build()
+}
+
+func LotByUnit(product string, ordinal int64) *LotRef {
+	x := &LotRefByUnit{}
+	x.SetProduct(product)
+	x.SetOrdinal(ordinal)
+	return LotRef_builder{Unit: x}.Build()
+}
+
+func LotGetByUnit(product string, ordinal int64) *LotGetRequest {
+	return LotGetRequest_builder{Ref: LotByUnit(product, ordinal)}.Build()
+}
+
 func (x *ShiftRef) Pick() *ShiftGetRequest {
 	return ShiftGetRequest_builder{Ref: x}.Build()
 }

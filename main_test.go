@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/pluginpb"
 
+	"github.com/protobuf-orm/protobuf-orm/ormpb"
 	"github.com/protobuf-orm/protoc-gen-orm-go/internal/apptest"
 	"github.com/protobuf-orm/protoc-gen-orm-go/internal/names"
 )
@@ -175,4 +176,99 @@ func TestAContractWithoutTheFieldYet(t *testing.T) {
 	if !strings.Contains(got, "ArtifactRef_builder{Build: x}") {
 		t.Error("the field that is not in the reference yet is not written as before")
 	}
+}
+
+// A unique edge is a key of the entity, and this generator does not write an
+// edge as a way to name a row, as protoc-gen-orm-service does not: it is
+// refused by name where a reference is written. It was a panic. An entity
+// asked nothing that names a row has no reference, and is not refused.
+func TestAUniqueEdgeIsRefusedByName(t *testing.T) {
+	str := func(name string, number int32, opts *ormpb.FieldOptions) *descriptorpb.FieldDescriptorProto {
+		o := &descriptorpb.FieldOptions{}
+		proto.SetExtension(o, ormpb.E_Field, opts)
+		return &descriptorpb.FieldDescriptorProto{
+			Name:     proto.String(name),
+			Number:   proto.Int32(number),
+			Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+			Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+			JsonName: proto.String(name),
+			Options:  o,
+		}
+	}
+	id := func() *descriptorpb.FieldDescriptorProto {
+		return str("id", 1, ormpb.FieldOptions_builder{Key: proto.Bool(true)}.Build())
+	}
+	entity := func(name string, rpc *ormpb.RpcOptions, fields ...*descriptorpb.FieldDescriptorProto) *descriptorpb.DescriptorProto {
+		o := &descriptorpb.MessageOptions{}
+		proto.SetExtension(o, ormpb.E_Message, ormpb.MessageOptions_builder{Rpc: rpc}.Build())
+		return &descriptorpb.DescriptorProto{Name: proto.String(name), Field: fields, Options: o}
+	}
+	request := func(rpc *ormpb.RpcOptions) *pluginpb.CodeGeneratorRequest {
+		o := &descriptorpb.FieldOptions{}
+		proto.SetExtension(o, ormpb.E_Edge, ormpb.EdgeOptions_builder{Unique: proto.Bool(true)}.Build())
+		site := &descriptorpb.FieldDescriptorProto{
+			Name:     proto.String("site"),
+			Number:   proto.Int32(2),
+			Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+			Type:     descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(),
+			TypeName: proto.String(".t.Site"),
+			JsonName: proto.String("site"),
+			Options:  o,
+		}
+		file := &descriptorpb.FileDescriptorProto{
+			Name:       proto.String("t/lot.proto"),
+			Package:    proto.String("t"),
+			Dependency: []string{"orm.proto"},
+			Syntax:     proto.String("editions"),
+			Edition:    descriptorpb.Edition_EDITION_2023.Enum(),
+			Options:    &descriptorpb.FileOptions{GoPackage: proto.String("example.com/t")},
+			MessageType: []*descriptorpb.DescriptorProto{
+				entity("Lot", rpc, id(), site),
+				entity("Site", ormpb.RpcOptions_builder{Add: &ormpb.RpcAdd{}}.Build(), id()),
+			},
+		}
+
+		files := []*descriptorpb.FileDescriptorProto{}
+		seen := map[string]bool{}
+		var add func(fd protoreflect.FileDescriptor)
+		add = func(fd protoreflect.FileDescriptor) {
+			if seen[fd.Path()] {
+				return
+			}
+			seen[fd.Path()] = true
+			for i := range fd.Imports().Len() {
+				add(fd.Imports().Get(i).FileDescriptor)
+			}
+			files = append(files, protodesc.ToFileDescriptorProto(fd))
+		}
+		add(ormpb.File_orm_proto)
+
+		return &pluginpb.CodeGeneratorRequest{
+			FileToGenerate: []string{"t/lot.proto"},
+			Parameter:      proto.String("query.namer=query.g.go"),
+			ProtoFile:      append(files, file),
+		}
+	}
+	generate := func(t *testing.T, req *pluginpb.CodeGeneratorRequest) error {
+		t.Helper()
+		h := Handler{}
+		p, err := options(&h).New(req)
+		if err != nil {
+			t.Fatalf("protogen: %s", err)
+		}
+		return h.Run(p)
+	}
+
+	t.Run("where a row is named", func(t *testing.T) {
+		err := generate(t, request(ormpb.RpcOptions_builder{Get: &ormpb.RpcGet{}}.Build()))
+		const want = "t.Lot.site: the edge is unique, and this generator does not write an edge as a way to name a row"
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want one that says %q", err, want)
+		}
+	})
+	t.Run("where none is", func(t *testing.T) {
+		if err := generate(t, request(ormpb.RpcOptions_builder{Add: &ormpb.RpcAdd{}}.Build())); err != nil {
+			t.Errorf("an entity with no reference was refused: %s", err)
+		}
+	})
 }
