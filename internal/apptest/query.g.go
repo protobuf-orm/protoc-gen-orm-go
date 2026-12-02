@@ -19,6 +19,12 @@ func (x *Artifact) Ref() *ArtifactRef {
 	if v := x.GetGetLabel(); len(v) > 0 {
 		return ArtifactByGetLabel(v)
 	}
+	if v := x.GetSerial(); v != 0 {
+		return ArtifactBySerial(v)
+	}
+	if v := x.GetPrimary(); v {
+		return ArtifactByPrimary(v)
+	}
 	{
 		v1 := x.GetBuild_()
 		if len(v1) > 0 {
@@ -29,7 +35,7 @@ func (x *Artifact) Ref() *ArtifactRef {
 		v1 := x.GetProduct()
 		v2 := x.GetDevelopment()
 		v3 := x.GetOrdinal()
-		if len(v1) > 0 && v3 != 0 {
+		if len(v1) > 0 && x.HasOrdinal() {
 			return ArtifactByUnit(v1, v2, v3)
 		}
 	}
@@ -38,6 +44,40 @@ func (x *Artifact) Ref() *ArtifactRef {
 		v2 := x.GetProduct()
 		if x.HasPinned() && len(v2) > 0 {
 			return ArtifactByPin(v1, v2)
+		}
+	}
+	{
+		v1 := x.GetRevision()
+		v2 := x.GetLabel()
+		if len(v2) > 0 {
+			return ArtifactByRevision(v1, v2)
+		}
+	}
+	{
+		v1 := x.GetSlot()
+		if v1 != 0 {
+			return ArtifactBySlot(v1)
+		}
+	}
+	{
+		v1 := x.GetWeight()
+		v2 := x.GetBatch()
+		if len(v2) > 0 {
+			return ArtifactByLoad(v1, v2)
+		}
+	}
+	{
+		v1 := x.GetColumn()
+		v2 := x.GetRow()
+		if v1 != 0 || v2 != 0 {
+			return ArtifactByCell(v1, v2)
+		}
+	}
+	{
+		v1 := x.GetArchived()
+		v2 := x.GetLocked()
+		if v1 || v2 {
+			return ArtifactByState(v1, v2)
 		}
 	}
 
@@ -54,6 +94,10 @@ func (x *ArtifactRef) Picks(v *Artifact) bool {
 		return bytes.Equal(x.GetId(), v.GetId())
 	case ArtifactRef_GetLabel_case:
 		return x.GetGetLabel() == v.GetGetLabel()
+	case ArtifactRef_Serial_case:
+		return x.GetSerial() == v.GetSerial()
+	case ArtifactRef_Primary_case:
+		return x.GetPrimary() == v.GetPrimary()
 	case ArtifactRef_Build_case:
 		x := x.GetBuild_()
 		return (x.GetBuild_() == v.GetBuild_())
@@ -66,6 +110,25 @@ func (x *ArtifactRef) Picks(v *Artifact) bool {
 		x := x.GetPin()
 		return (x.GetPinned() == v.GetPinned()) &&
 			(x.GetProduct() == v.GetProduct())
+	case ArtifactRef_Revision_case:
+		x := x.GetRevision()
+		return (x.GetRevision() == v.GetRevision()) &&
+			(x.GetLabel() == v.GetLabel())
+	case ArtifactRef_Slot_case:
+		x := x.GetSlot()
+		return (x.GetSlot() == v.GetSlot())
+	case ArtifactRef_Load_case:
+		x := x.GetLoad()
+		return (x.GetWeight() == v.GetWeight()) &&
+			(x.GetBatch() == v.GetBatch())
+	case ArtifactRef_Cell_case:
+		x := x.GetCell()
+		return (x.GetColumn() == v.GetColumn()) &&
+			(x.GetRow() == v.GetRow())
+	case ArtifactRef_State_case:
+		x := x.GetState()
+		return (x.GetArchived() == v.GetArchived()) &&
+			(x.GetLocked() == v.GetLocked())
 	default:
 		return false
 	}
@@ -91,12 +154,32 @@ func ArtifactByGetLabel(v string) *ArtifactRef {
 	return x
 }
 
+func ArtifactBySerial(v int64) *ArtifactRef {
+	x := &ArtifactRef{}
+	x.SetSerial(v)
+	return x
+}
+
+func ArtifactByPrimary(v bool) *ArtifactRef {
+	x := &ArtifactRef{}
+	x.SetPrimary(v)
+	return x
+}
+
 func ArtifactGetById(v []byte) *ArtifactGetRequest {
 	return ArtifactGetRequest_builder{Ref: ArtifactById(v)}.Build()
 }
 
 func ArtifactGetByGetLabel(v string) *ArtifactGetRequest {
 	return ArtifactGetRequest_builder{Ref: ArtifactByGetLabel(v)}.Build()
+}
+
+func ArtifactGetBySerial(v int64) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactBySerial(v)}.Build()
+}
+
+func ArtifactGetByPrimary(v bool) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByPrimary(v)}.Build()
 }
 
 func ArtifactByBuild(build string) *ArtifactRef {
@@ -130,6 +213,60 @@ func ArtifactByPin(pinned bool, product string) *ArtifactRef {
 
 func ArtifactGetByPin(pinned bool, product string) *ArtifactGetRequest {
 	return ArtifactGetRequest_builder{Ref: ArtifactByPin(pinned, product)}.Build()
+}
+
+func ArtifactByRevision(revision uint32, label string) *ArtifactRef {
+	x := &ArtifactRefByRevision{}
+	x.SetRevision(revision)
+	x.SetLabel(label)
+	return ArtifactRef_builder{Revision: x}.Build()
+}
+
+func ArtifactGetByRevision(revision uint32, label string) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByRevision(revision, label)}.Build()
+}
+
+func ArtifactBySlot(slot int32) *ArtifactRef {
+	x := &ArtifactRefBySlot{}
+	x.SetSlot(slot)
+	return ArtifactRef_builder{Slot: x}.Build()
+}
+
+func ArtifactGetBySlot(slot int32) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactBySlot(slot)}.Build()
+}
+
+func ArtifactByLoad(weight float64, batch string) *ArtifactRef {
+	x := &ArtifactRefByLoad{}
+	x.SetWeight(weight)
+	x.SetBatch(batch)
+	return ArtifactRef_builder{Load: x}.Build()
+}
+
+func ArtifactGetByLoad(weight float64, batch string) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByLoad(weight, batch)}.Build()
+}
+
+func ArtifactByCell(column uint32, row uint32) *ArtifactRef {
+	x := &ArtifactRefByCell{}
+	x.SetColumn(column)
+	x.SetRow(row)
+	return ArtifactRef_builder{Cell: x}.Build()
+}
+
+func ArtifactGetByCell(column uint32, row uint32) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByCell(column, row)}.Build()
+}
+
+func ArtifactByState(archived bool, locked bool) *ArtifactRef {
+	x := &ArtifactRefByState{}
+	x.SetArchived(archived)
+	x.SetLocked(locked)
+	return ArtifactRef_builder{State: x}.Build()
+}
+
+func ArtifactGetByState(archived bool, locked bool) *ArtifactGetRequest {
+	return ArtifactGetRequest_builder{Ref: ArtifactByState(archived, locked)}.Build()
 }
 
 func (x *ShiftRef) Pick() *ShiftGetRequest {

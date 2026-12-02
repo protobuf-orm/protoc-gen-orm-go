@@ -148,6 +148,14 @@ Type mapping goes through the library's `graph.GoType`/`GoTypeOf` and
 so an enum-typed ref field generates a `v != 0` presence check rather than the
 (invalid) `v != nil`. A bool has no zero to check, since a false is a value: a
 bool with presence is checked with its `Has…`, and one without is always there.
+An integer or a float in an index of more than one field is checked the same
+way, since a zero there is a value too; one that is the whole key is still
+checked with `v != 0`, and a bool without presence that is the whole key with
+`v`. An enum is checked with `v != 0` everywhere, since its
+zero is the unspecified value. An index is set only when one of its parts says
+so: where no part can (every part an integer, float or bool without presence),
+it is set when any part is not its zero, so the row at all zeros is not named by
+it.
 
 ## Development
 
