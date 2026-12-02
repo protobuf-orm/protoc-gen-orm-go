@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"google.golang.org/protobuf/types/pluginpb"
 
 	"github.com/protobuf-orm/protobuf-orm/ormpb"
+	storeapp "github.com/protobuf-orm/protoc-gen-orm-go/apps/store/app"
 	"github.com/protobuf-orm/protoc-gen-orm-go/internal/apptest"
 	"github.com/protobuf-orm/protoc-gen-orm-go/internal/names"
 )
@@ -271,4 +273,262 @@ func TestAUniqueEdgeIsRefusedByName(t *testing.T) {
 			t.Errorf("an entity with no reference was refused: %s", err)
 		}
 	})
+}
+
+// generateStore runs the plugin for one file of package t declaring the
+// entities `names`, each with a key and add and get, and answers the store it
+// wrote, or the error it was refused with -- having written nothing.
+func generateStore(t *testing.T, names ...string) (string, error) {
+	t.Helper()
+	file := &descriptorpb.FileDescriptorProto{
+		Name:       proto.String("t/x.proto"),
+		Package:    proto.String("t"),
+		Dependency: []string{"orm.proto"},
+		Syntax:     proto.String("editions"),
+		Edition:    descriptorpb.Edition_EDITION_2023.Enum(),
+		Options:    &descriptorpb.FileOptions{GoPackage: proto.String("example.com/t")},
+	}
+	for _, name := range names {
+		key := &descriptorpb.FieldOptions{}
+		proto.SetExtension(key, ormpb.E_Field, ormpb.FieldOptions_builder{Key: proto.Bool(true)}.Build())
+		o := &descriptorpb.MessageOptions{}
+		proto.SetExtension(o, ormpb.E_Message, ormpb.MessageOptions_builder{
+			Rpc: ormpb.RpcOptions_builder{Add: &ormpb.RpcAdd{}, Get: &ormpb.RpcGet{}}.Build(),
+		}.Build())
+		file.MessageType = append(file.MessageType, &descriptorpb.DescriptorProto{
+			Name: proto.String(name),
+			Field: []*descriptorpb.FieldDescriptorProto{{
+				Name:     proto.String("id"),
+				Number:   proto.Int32(1),
+				Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+				Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+				JsonName: proto.String("id"),
+				Options:  key,
+			}},
+			Options: o,
+		})
+	}
+
+	files := []*descriptorpb.FileDescriptorProto{}
+	seen := map[string]bool{}
+	var add func(fd protoreflect.FileDescriptor)
+	add = func(fd protoreflect.FileDescriptor) {
+		if seen[fd.Path()] {
+			return
+		}
+		seen[fd.Path()] = true
+		for i := range fd.Imports().Len() {
+			add(fd.Imports().Get(i).FileDescriptor)
+		}
+		files = append(files, protodesc.ToFileDescriptorProto(fd))
+	}
+	add(ormpb.File_orm_proto)
+
+	h := Handler{}
+	p, err := options(&h).New(&pluginpb.CodeGeneratorRequest{
+		FileToGenerate: []string{"t/x.proto"},
+		Parameter:      proto.String("query.namer=query.g.go"),
+		ProtoFile:      append(files, file),
+	})
+	if err != nil {
+		t.Fatalf("protogen: %s", err)
+	}
+	if err := h.Run(p); err != nil {
+		if n := len(p.Response().GetFile()); n != 0 {
+			t.Errorf("refused, and wrote %d files", n)
+		}
+		return "", err
+	}
+	for _, f := range p.Response().GetFile() {
+		if strings.HasSuffix(f.GetName(), "store.g.go") {
+			return f.GetContent(), nil
+		}
+	}
+	t.Fatal("no store was written")
+	return "", nil
+}
+
+// An entity named after a field or a method of a generated type with a method
+// named after each entity is refused before anything is written, saying
+// which; every one of them is named at once; and an entity whose name only
+// resembles one is written as before. It was a package that did not compile:
+// an entity named Next made a Server whose Next is not the one Middleware
+// means, and the error said nothing of the name.
+func TestAnEntityNamedAfterAMemberOfTheStoreIsRefused(t *testing.T) {
+	sentence := func(m storeapp.Member) string {
+		return "t." + m.Name + ": the generated " + m.Of + " has a method named after each entity, and " +
+			m.Name + " is already a " + m.Kind + " of the generated " + m.Of + "; name the entity otherwise"
+	}
+
+	ms := storeapp.Members()
+	for _, want := range []storeapp.Member{
+		{Name: "Next", Of: "Overlay", Kind: "method"},
+		{Name: "Server", Of: "Overlay", Kind: "field"},
+	} {
+		if !slices.Contains(ms, want) {
+			t.Errorf("%+v is not among the members of the generated store: %+v", want, ms)
+		}
+	}
+
+	for _, m := range ms {
+		t.Run(m.Of+"."+m.Name, func(t *testing.T) {
+			// Server is a type of the package too, and refused as one as well.
+			_, err := generateStore(t, "Lot", m.Name)
+			if want := sentence(m); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("got  %v\nwant it to say %q", err, want)
+			}
+			if err != nil && strings.Contains(err.Error(), "t.Lot") {
+				t.Errorf("Lot was refused: %q", err)
+			}
+		})
+	}
+	t.Run("Next, and nothing else", func(t *testing.T) {
+		_, err := generateStore(t, "Lot", "Next")
+		if want := sentence(storeapp.Member{Name: "Next", Of: "Overlay", Kind: "method"}); err == nil || err.Error() != want {
+			t.Errorf("got  %v\nwant %q", err, want)
+		}
+	})
+
+	t.Run("two in one schema", func(t *testing.T) {
+		_, err := generateStore(t, "Next", "Lot", "Server")
+		if err == nil {
+			t.Fatal("generated a store for Next and Server")
+		}
+		for _, want := range []string{
+			sentence(storeapp.Member{Name: "Next", Of: "Overlay", Kind: "method"}),
+			sentence(storeapp.Member{Name: "Server", Of: "Overlay", Kind: "field"}),
+		} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("got  %q\nwant it to say %q", err, want)
+			}
+		}
+		if strings.Contains(err.Error(), "t.Lot") {
+			t.Errorf("Lot was refused: %q", err)
+		}
+	})
+
+	t.Run("one that only resembles a member", func(t *testing.T) {
+		got, err := generateStore(t, "Nexus", "Servers", "NextLot")
+		if err != nil {
+			t.Fatalf("refused: %s", err)
+		}
+		for _, want := range []string{
+			"Nexus() NexusServiceServer",
+			"Servers() ServersServiceServer",
+			"NextLot() NextLotServiceServer",
+			"func (s Overlay) Next() Server",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("the store does not say %s", want)
+			}
+		}
+	})
+}
+
+// An entity named as a declaration of the store's package is a second
+// declaration of the name beside its message, and is refused by name: it was
+// `Client redeclared in this block`. Every one of them at once; one that only
+// resembles one is written as before.
+func TestAnEntityNamedAsADeclarationOfTheStoresPackageIsRefused(t *testing.T) {
+	sentence := func(name string) string {
+		return "t." + name + ": the generated store declares " + name + " in this package already; name the entity otherwise"
+	}
+
+	ns := storeapp.PackageNames()
+	for _, want := range []storeapp.Member{
+		{Name: "Client", Kind: "type"},
+		{Name: "client", Kind: "type"},
+		{Name: "Builder", Kind: "type"},
+		{Name: "Build", Kind: "function"},
+		{Name: "Iter", Kind: "function"},
+	} {
+		if !slices.Contains(ns, want) {
+			t.Errorf("%+v is not among the declarations of the store's package: %+v", want, ns)
+		}
+	}
+
+	for _, n := range ns {
+		t.Run(n.Name, func(t *testing.T) {
+			_, err := generateStore(t, "Lot", n.Name)
+			if want := sentence(n.Name); err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("got  %v\nwant it to say %q", err, want)
+			}
+			if err != nil && strings.Contains(err.Error(), "t.Lot") {
+				t.Errorf("Lot was refused: %q", err)
+			}
+		})
+	}
+
+	t.Run("two in one schema", func(t *testing.T) {
+		_, err := generateStore(t, "Client", "Lot", "Builder")
+		if err == nil {
+			t.Fatal("generated a store for Client and Builder")
+		}
+		if got, want := err.Error(), sentence("Client")+"\n"+sentence("Builder"); got != want {
+			t.Errorf("got  %q\nwant %q", got, want)
+		}
+	})
+
+	t.Run("one that only resembles one", func(t *testing.T) {
+		got, err := generateStore(t, "Clients", "Builds", "Iteration")
+		if err != nil {
+			t.Fatalf("refused: %s", err)
+		}
+		for _, want := range []string{"Clients() ClientsServiceClient", "Builds() BuildsServiceServer", "Iteration() IterationServiceServer"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("the store does not say %s", want)
+			}
+		}
+	})
+}
+
+// Two entities one of which the store names as the other's member meet in the
+// type that has both, and are refused as a pair, both named: Box and BoxServer
+// gave UnimplementedServer and StaticServer the field BoxServer of Box and the
+// method BoxServer of BoxServer, `field and method with the same name
+// BoxServer`. Either one alone is written.
+func TestTwoEntitiesTheStoreGivesOneNameAreRefused(t *testing.T) {
+	fs := storeapp.Forms()
+	for _, want := range []storeapp.Form{
+		{Of: "", Kind: "type"},
+		{Of: "UnimplementedServer", Kind: "field", Suffix: "Server"},
+		{Of: "StaticServer", Kind: "field", Suffix: "Server"},
+		{Of: "client", Kind: "field", Prefix: "_"},
+		{Of: "Server", Kind: "method"},
+	} {
+		if !slices.Contains(fs, want) {
+			t.Errorf("%+v is not among the forms of the store: %+v", want, fs)
+		}
+	}
+
+	pair := func(of string) string {
+		return "t.Box and t.BoxServer: the generated " + of +
+			" has the field BoxServer for t.Box and the method BoxServer for t.BoxServer; name one of them otherwise"
+	}
+	for _, names := range [][]string{{"Box", "Lot", "BoxServer"}, {"BoxServer", "Box"}} {
+		t.Run(strings.Join(names, ","), func(t *testing.T) {
+			_, err := generateStore(t, names...)
+			if err == nil {
+				t.Fatal("generated a store for Box and BoxServer")
+			}
+			want := []string{pair("UnimplementedServer"), pair("StaticServer")}
+			if names[0] == "BoxServer" {
+				want = []string{
+					"t.BoxServer and t.Box: the generated UnimplementedServer has the method BoxServer for t.BoxServer and the field BoxServer for t.Box; name one of them otherwise",
+					"t.BoxServer and t.Box: the generated StaticServer has the method BoxServer for t.BoxServer and the field BoxServer for t.Box; name one of them otherwise",
+				}
+			}
+			if got := err.Error(); got != strings.Join(want, "\n") {
+				t.Errorf("got  %q\nwant %q", got, strings.Join(want, "\n"))
+			}
+		})
+	}
+
+	for _, names := range [][]string{{"Box"}, {"BoxServer"}, {"Box", "BoxServers", "Boxes"}} {
+		t.Run("alone "+strings.Join(names, ","), func(t *testing.T) {
+			if _, err := generateStore(t, names...); err != nil {
+				t.Errorf("refused: %s", err)
+			}
+		})
+	}
 }

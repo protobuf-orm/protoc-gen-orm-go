@@ -6,6 +6,7 @@ import (
 
 	"github.com/protobuf-orm/protobuf-orm/graph"
 	"github.com/protobuf-orm/protobuf-orm/graph/gogen"
+	storeapp "github.com/protobuf-orm/protoc-gen-orm-go/apps/store/app"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/pluginpb"
@@ -30,6 +31,14 @@ func (h *Handler) Run(p *protogen.Plugin) error {
 	g := graph.NewGraph()
 	if err := gogen.ParseFiles(ctx, g, p.Files); err != nil {
 		return fmt.Errorf("parse entities: %w", err)
+	}
+	// Before anything is written: an entity named as a declaration of the
+	// store's package, or after a member of a generated type with a method
+	// per entity, or two the store gives one name in one place, make a
+	// package that does not compile and says nothing of the names. See
+	// storeapp.Refuse.
+	if err := storeapp.Refuse(p, g); err != nil {
+		return err
 	}
 	if err := h.Store.Run(ctx, p, g); err != nil {
 		return fmt.Errorf("run store app: %w", err)
