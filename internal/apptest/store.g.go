@@ -31,6 +31,7 @@ type Server interface {
 	Shift() ShiftServiceServer
 	Counter() CounterServiceServer
 	Tenant() TenantServiceServer
+	Spool() SpoolServiceServer
 	User() UserServiceServer
 }
 
@@ -44,6 +45,7 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 	RegisterShiftServiceServer(g, s.Shift())
 	RegisterCounterServiceServer(g, s.Counter())
 	RegisterTenantServiceServer(g, s.Tenant())
+	RegisterSpoolServiceServer(g, s.Spool())
 	RegisterUserServiceServer(g, s.User())
 }
 
@@ -53,6 +55,7 @@ type UnimplementedServer struct {
 	ShiftServer    ShiftServiceServer
 	CounterServer  CounterServiceServer
 	TenantServer   TenantServiceServer
+	SpoolServer    SpoolServiceServer
 	UserServer     UserServiceServer
 }
 
@@ -63,6 +66,7 @@ func (UnimplementedServer) Lot() LotServiceServer         { return Unimplemented
 func (UnimplementedServer) Shift() ShiftServiceServer     { return UnimplementedShiftServiceServer{} }
 func (UnimplementedServer) Counter() CounterServiceServer { return UnimplementedCounterServiceServer{} }
 func (UnimplementedServer) Tenant() TenantServiceServer   { return UnimplementedTenantServiceServer{} }
+func (UnimplementedServer) Spool() SpoolServiceServer     { return UnimplementedSpoolServiceServer{} }
 func (UnimplementedServer) User() UserServiceServer       { return UnimplementedUserServiceServer{} }
 
 type StaticServer struct {
@@ -71,6 +75,7 @@ type StaticServer struct {
 	ShiftServer    ShiftServiceServer
 	CounterServer  CounterServiceServer
 	TenantServer   TenantServiceServer
+	SpoolServer    SpoolServiceServer
 	UserServer     UserServiceServer
 }
 
@@ -79,6 +84,7 @@ func (s StaticServer) Lot() LotServiceServer           { return s.LotServer }
 func (s StaticServer) Shift() ShiftServiceServer       { return s.ShiftServer }
 func (s StaticServer) Counter() CounterServiceServer   { return s.CounterServer }
 func (s StaticServer) Tenant() TenantServiceServer     { return s.TenantServer }
+func (s StaticServer) Spool() SpoolServiceServer       { return s.SpoolServer }
 func (s StaticServer) User() UserServiceServer         { return s.UserServer }
 
 type Client interface {
@@ -87,6 +93,7 @@ type Client interface {
 	Shift() ShiftServiceClient
 	Counter() CounterServiceClient
 	Tenant() TenantServiceClient
+	Spool() SpoolServiceClient
 	User() UserServiceClient
 }
 
@@ -97,6 +104,7 @@ func NewClient(c *grpc.ClientConn) Client {
 		_Shift:    NewShiftServiceClient(c),
 		_Counter:  NewCounterServiceClient(c),
 		_Tenant:   NewTenantServiceClient(c),
+		_Spool:    NewSpoolServiceClient(c),
 		_User:     NewUserServiceClient(c),
 	}
 }
@@ -107,6 +115,7 @@ type client struct {
 	_Shift    ShiftServiceClient
 	_Counter  CounterServiceClient
 	_Tenant   TenantServiceClient
+	_Spool    SpoolServiceClient
 	_User     UserServiceClient
 }
 
@@ -115,6 +124,7 @@ func (c *client) Lot() LotServiceClient           { return c._Lot }
 func (c *client) Shift() ShiftServiceClient       { return c._Shift }
 func (c *client) Counter() CounterServiceClient   { return c._Counter }
 func (c *client) Tenant() TenantServiceClient     { return c._Tenant }
+func (c *client) Spool() SpoolServiceClient       { return c._Spool }
 func (c *client) User() UserServiceClient         { return c._User }
 
 // Middleware is a server that delegates to another server.

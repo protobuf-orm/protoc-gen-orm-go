@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/protobuf-orm/protobuf-orm/graph"
@@ -61,6 +62,9 @@ func (w *fileWork) xFnGetByField(p graph.Field) protogen.GoIdent {
 	})
 }
 
+// xFnRefByIndex writes `<E>By<Index>`, which takes a part of the index each,
+// in its order, and answers a reference by it. A parameter is named after its
+// part, the way [nameParams] decides.
 func (w *fileWork) xFnRefByIndex(p graph.Index) protogen.GoIdent {
 	name_x := w.entity.Name()
 	name_p := strs.GoCamelCase(p.Name())
@@ -68,27 +72,36 @@ func (w *fileWork) xFnRefByIndex(p graph.Index) protogen.GoIdent {
 
 	return w.define(name, func() {
 		x_ref := name_x + "Ref"
-
-		args := []string{}
-		for p := range p.Props() {
-			name_a := p.Name()
-			args = append(args, fmt.Sprintf("%s %s", name_a, w.argType(p)))
-		}
-
-		w.P("func ", name, "(", strings.Join(args, ", "), ") ", "*"+x_ref, " {")
 		m_by := w.msg("RefBy" + name_p)
 
-		w.P("	x := &", x_ref+"By"+name_p, "{}")
-		for p := range p.Props() {
-			name_a := p.Name()
-			w.P("	x.", w.set(m_by, p.Name()), "(", name_a, ")")
+		props := slices.Collect(p.Props())
+		want := []string{}
+		types := []string{}
+		for _, p := range props {
+			want = append(want, p.Name())
+			types = append(types, w.argType(p))
 		}
-		w.P("	return ", x_ref+"_builder", "{", w.builderField(w.msg("Ref"), p.Name()), ": x}.Build()")
+
+		body := func(n fnNames) string {
+			x := n.local("x")
+			var b strings.Builder
+			fmt.Fprintf(&b, "\t%s := &%s{}\n", x, x_ref+"By"+name_p)
+			for i, p := range props {
+				fmt.Fprintf(&b, "\t%s.%s(%s)\n", x, w.set(m_by, p.Name()), n.params[i])
+			}
+			fmt.Fprintf(&b, "\treturn %s{%s: %s}.Build()", x_ref+"_builder", w.builderField(w.msg("Ref"), p.Name()), x)
+			return b.String()
+		}
+		n := nameParams(want, body)
+		w.P("func ", name, "(", params(n, types), ") ", "*"+x_ref, " {")
+		w.P(body(n))
 		w.P("}")
 		w.P("")
 	})
 }
 
+// xFnGetByIndex writes `<E>GetBy<Index>`, which takes what `<E>By<Index>`
+// takes and asks for the row it names.
 func (w *fileWork) xFnGetByIndex(p graph.Index) protogen.GoIdent {
 	name_x := w.entity.Name()
 	name_p := strs.GoCamelCase(p.Name())
@@ -97,8 +110,8 @@ func (w *fileWork) xFnGetByIndex(p graph.Index) protogen.GoIdent {
 	return w.define(name, func() {
 		x_get := name_x + "GetRequest"
 
-		args := []string{}
-		arg_names := []string{}
+		want := []string{}
+		types := []string{}
 		for p := range p.Props() {
 			// The same type the constructor this calls takes; see
 			// [fileWork.argType]. `useGoTypeOf` answers with what the column
@@ -106,14 +119,27 @@ func (w *fileWork) xFnGetByIndex(p graph.Index) protogen.GoIdent {
 			// the setter takes, which is `[]byte`. The two disagreeing meant
 			// this function did not compile, which only an index holding a
 			// uuid could reach.
-			name_a := p.Name()
-			args = append(args, fmt.Sprintf("%s %s", name_a, w.argType(p)))
-			arg_names = append(arg_names, name_a)
+			want = append(want, p.Name())
+			types = append(types, w.argType(p))
 		}
 
-		w.P("func ", name, "(", strings.Join(args, ", "), ") ", "*"+x_get, " {")
-		w.P("	return ", x_get+"_builder", "{", w.builderField(w.msg("GetRequest"), "ref"), ": ", w.xFnRefByIndex(p).GoName, "(", strings.Join(arg_names, ", "), ")}.Build()")
+		body := func(n fnNames) string {
+			return fmt.Sprintf("\treturn %s{%s: %s(%s)}.Build()",
+				x_get+"_builder", w.builderField(w.msg("GetRequest"), "ref"), w.xFnRefByIndex(p).GoName, strings.Join(n.params, ", "))
+		}
+		n := nameParams(want, body)
+		w.P("func ", name, "(", params(n, types), ") ", "*"+x_get, " {")
+		w.P(body(n))
 		w.P("}")
 		w.P("")
 	})
+}
+
+// params is the parameter list of the names `n` and the types `types`.
+func params(n fnNames, types []string) string {
+	vs := make([]string, len(types))
+	for i, t := range types {
+		vs[i] = n.params[i] + " " + t
+	}
+	return strings.Join(vs, ", ")
 }

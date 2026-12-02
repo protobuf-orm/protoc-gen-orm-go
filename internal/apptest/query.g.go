@@ -465,6 +465,77 @@ func TenantGetById(v []byte) *TenantGetRequest {
 	return TenantGetRequest_builder{Ref: TenantById(v)}.Build()
 }
 
+func (x *SpoolRef) Pick() *SpoolGetRequest {
+	return SpoolGetRequest_builder{Ref: x}.Build()
+}
+
+func (x *Spool) Ref() *SpoolRef {
+	if v := x.GetId(); len(v) > 0 {
+		return SpoolById(v)
+	}
+	{
+		v1 := x.GetX()
+		v2 := x.GetType()
+		v3 := x.GetRange()
+		v4 := x.GetDefault()
+		if len(v1) > 0 && len(v2) > 0 && len(v3) > 0 && v4 != nil {
+			return SpoolByReel(v1, v2, v3, v4.Ref())
+		}
+	}
+
+	return nil
+}
+
+func (x *Spool) Pick() *SpoolGetRequest {
+	return x.Ref().Pick()
+}
+
+func (x *SpoolRef) Picks(v *Spool) bool {
+	switch x.WhichKey() {
+	case SpoolRef_Id_case:
+		return x.GetId() == v.GetId()
+	case SpoolRef_Reel_case:
+		x := x.GetReel()
+		return (x.GetX() == v.GetX()) &&
+			(x.GetType() == v.GetType()) &&
+			(x.GetRange() == v.GetRange()) &&
+			(x.GetDefault().Picks(v.GetDefault()))
+	default:
+		return false
+	}
+}
+
+func (x *SpoolGetRequest) WithSelect(f func(s *SpoolSelect)) *SpoolGetRequest {
+	if !x.HasSelect() {
+		x.SetSelect(&SpoolSelect{})
+	}
+	f(x.GetSelect())
+	return x
+}
+
+func SpoolById(v string) *SpoolRef {
+	x := &SpoolRef{}
+	x.SetId(v)
+	return x
+}
+
+func SpoolGetById(v string) *SpoolGetRequest {
+	return SpoolGetRequest_builder{Ref: SpoolById(v)}.Build()
+}
+
+func SpoolByReel(x string, type_ string, range_ string, default_ *TenantRef) *SpoolRef {
+	x_ := &SpoolRefByReel{}
+	x_.SetX(x)
+	x_.SetType(type_)
+	x_.SetRange(range_)
+	x_.SetDefault(default_)
+	return SpoolRef_builder{Reel: x_}.Build()
+}
+
+func SpoolGetByReel(x string, type_ string, range_ string, default_ *TenantRef) *SpoolGetRequest {
+	return SpoolGetRequest_builder{Ref: SpoolByReel(x, type_, range_, default_)}.Build()
+}
+
 func (x *UserRef) Pick() *UserGetRequest {
 	return UserGetRequest_builder{Ref: x}.Build()
 }
