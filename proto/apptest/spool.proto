@@ -1,0 +1,53 @@
+edition = "2023";
+
+package apptest;
+
+import "apptest/tenant.proto";
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "github.com/protobuf-orm/protoc-gen-orm-go/internal/apptest";
+
+// Spool is unique by its reel, an index whose parts are named as Go names its
+// own things: `x`, the local `SpoolByReel` declares, and `type` and `range`,
+// keywords, and the edge `default`, a keyword too. A constructor names its
+// parameters after the parts, and `SpoolByReel` did not compile (`no new
+// variables on left side of :=`) and a keyword was not Go at all. A parameter
+// keeps its part's name where it is free, a keyword takes a `_` after it, and
+// the local gives way to the parameter: `x_`.
+message Spool {
+  string id = 1 [(orm.field) = {key: true}];
+
+  string x = 2;
+  string type = 3;
+  string range = 4;
+  Tenant default = 5 [(orm.edge) = {}];
+
+  option (orm.message) = {
+    rpc: {add: {}, get: {}, patch: {}, erase: {}}
+    indexes: [
+      {
+        name: "reel"
+        refs: [
+          {
+            name: "x"
+            number: 2
+          },
+          {
+            name: "type"
+            number: 3
+          },
+          {
+            name: "range"
+            number: 4
+          },
+          {
+            name: "default"
+            number: 5
+          }
+        ]
+        unique: true
+      }
+    ]
+  };
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -530,5 +531,132 @@ func TestTwoEntitiesTheStoreGivesOneNameAreRefused(t *testing.T) {
 				t.Errorf("refused: %s", err)
 			}
 		})
+	}
+}
+
+// files are `fd` and every file it imports, in the order buf sends them.
+func files(fd protoreflect.FileDescriptor) []*descriptorpb.FileDescriptorProto {
+	seen := map[string]bool{}
+	vs := []*descriptorpb.FileDescriptorProto{}
+	var add func(fd protoreflect.FileDescriptor)
+	add = func(fd protoreflect.FileDescriptor) {
+		if seen[fd.Path()] {
+			return
+		}
+		seen[fd.Path()] = true
+		for i := range fd.Imports().Len() {
+			add(fd.Imports().Get(i).FileDescriptor)
+		}
+		vs = append(vs, protodesc.ToFileDescriptorProto(fd))
+	}
+	add(fd)
+	return vs
+}
+
+// Spool's reel is over `x`, `type`, `range` and the edge `default`, and a
+// constructor names its parameters after the parts. A field named `x` was a
+// second `x` beside the constructor's local (`no new variables on left side
+// of :=`), and a keyword was a parameter list that does not parse. A part
+// keeps its name where it is free, a keyword takes `_` after it, and the
+// local gives way to the parameter; `GetBy` passes them on as they are.
+func TestAParameterNamedAsGoNamesItsOwn(t *testing.T) {
+	got, err := run(t, &pluginpb.CodeGeneratorRequest{
+		FileToGenerate: []string{"apptest/spool.proto", "apptest/spool_svc.g.proto"},
+		Parameter:      proto.String("module=github.com/protobuf-orm/protoc-gen-orm-go,query.namer=query.g.go"),
+		ProtoFile:      files(apptest.File_apptest_spool_svc_g_proto),
+	})
+	if err != nil {
+		t.Fatalf("run: %s", err)
+	}
+	for _, want := range []string{
+		"func SpoolByReel(x string, type_ string, range_ string, default_ *TenantRef) *SpoolRef {\n" +
+			"\tx_ := &SpoolRefByReel{}\n" +
+			"\tx_.SetX(x)\n" +
+			"\tx_.SetType(type_)\n" +
+			"\tx_.SetRange(range_)\n" +
+			"\tx_.SetDefault(default_)\n" +
+			"\treturn SpoolRef_builder{Reel: x_}.Build()\n" +
+			"}\n",
+		"func SpoolGetByReel(x string, type_ string, range_ string, default_ *TenantRef) *SpoolGetRequest {\n" +
+			"\treturn SpoolGetRequest_builder{Ref: SpoolByReel(x, type_, range_, default_)}.Build()\n" +
+			"}\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the helpers do not say\n%s", want)
+		}
+	}
+}
+
+// A parameter is not named as anything the body names otherwise -- here the
+// builder `ReelRef_builder` the constructor builds with, and `ReelByUnit`,
+// which `GetBy` calls -- and is renamed as a keyword is where it would hide
+// it, in that function and in no other: a parameter's scope is its body, so
+// `ReelByUnit` may be the name of a parameter of `ReelByUnit` itself. A part
+// whose name is free keeps it even where another part is renamed to it
+// (`type_`), and the renamed one takes another `_`; and the local takes as
+// many as it needs to meet no parameter (`x__`).
+func TestAParameterDoesNotHideWhatTheBodyNames(t *testing.T) {
+	str := func(name string, number int32) *descriptorpb.FieldDescriptorProto {
+		return &descriptorpb.FieldDescriptorProto{
+			Name:     proto.String(name),
+			Number:   proto.Int32(number),
+			Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+			Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+			JsonName: proto.String(fmt.Sprintf("f%d", number)),
+		}
+	}
+	key := &descriptorpb.FieldOptions{}
+	proto.SetExtension(key, ormpb.E_Field, ormpb.FieldOptions_builder{Key: proto.Bool(true)}.Build())
+	id := str("id", 1)
+	id.Options = key
+
+	parts := []string{"type", "type_", "ReelRef_builder", "ReelByUnit", "x", "x_"}
+	fields := []*descriptorpb.FieldDescriptorProto{id}
+	refs := []*ormpb.Ref{}
+	for i, name := range parts {
+		n := int32(i + 2)
+		fields = append(fields, str(name, n))
+		refs = append(refs, ormpb.Ref_builder{Name: name, Number: n}.Build())
+	}
+	o := &descriptorpb.MessageOptions{}
+	proto.SetExtension(o, ormpb.E_Message, ormpb.MessageOptions_builder{
+		Rpc: ormpb.RpcOptions_builder{Get: &ormpb.RpcGet{}}.Build(),
+		Indexes: []*ormpb.Index{ormpb.Index_builder{
+			Name:   proto.String("unit"),
+			Refs:   refs,
+			Unique: proto.Bool(true),
+		}.Build()},
+	}.Build())
+	file := &descriptorpb.FileDescriptorProto{
+		Name:        proto.String("t/reel.proto"),
+		Package:     proto.String("t"),
+		Dependency:  []string{"orm.proto"},
+		Syntax:      proto.String("editions"),
+		Edition:     descriptorpb.Edition_EDITION_2023.Enum(),
+		Options:     &descriptorpb.FileOptions{GoPackage: proto.String("example.com/t")},
+		MessageType: []*descriptorpb.DescriptorProto{{Name: proto.String("Reel"), Field: fields, Options: o}},
+	}
+
+	got, err := run(t, &pluginpb.CodeGeneratorRequest{
+		FileToGenerate: []string{"t/reel.proto"},
+		Parameter:      proto.String("query.namer=query.g.go"),
+		ProtoFile:      append(files(ormpb.File_orm_proto), file),
+	})
+	if err != nil {
+		t.Fatalf("run: %s", err)
+	}
+	for _, want := range []string{
+		"func ReelByUnit(type__ string, type_ string, ReelRef_builder_ string, ReelByUnit string, x string, x_ string) *ReelRef {\n" +
+			"\tx__ := &ReelRefByUnit{}\n" +
+			"\tx__.SetType(type__)\n" +
+			"\tx__.SetType_(type_)\n",
+		"\treturn ReelRef_builder{Unit: x__}.Build()\n",
+		"func ReelGetByUnit(type__ string, type_ string, ReelRef_builder string, ReelByUnit_ string, x string, x_ string) *ReelGetRequest {\n" +
+			"\treturn ReelGetRequest_builder{Ref: ReelByUnit(type__, type_, ReelRef_builder, ReelByUnit_, x, x_)}.Build()\n" +
+			"}\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the helpers do not say\n%s\nthey say\n%s", want, got)
+		}
 	}
 }

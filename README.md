@@ -43,6 +43,12 @@ where the entity has a Get, because
 the Get and nothing else. An entity with writes and no Get has `Ref`, `Picks`
 and `<Entity>By…`.
 
+A constructor by an index takes a parameter for each of its parts, named after
+the part. Where that name is not free -- a Go keyword, or a name the body uses
+for something else -- the parameter has `_` after it, as many as it takes:
+`SpoolByReel(x string, type_ string, …)`. A local of the body gives way to a
+parameter, rather than the other way round.
+
 ### 2. Store wiring — `store.g.go` (one per module)
 
 Aggregates every entity's gRPC service into a single registration surface:
@@ -136,6 +142,7 @@ apps/query/app/
   app.go                per-file driver
   work.go               type/import bookkeeping (useGoType, useGoTypeOf)
   x-ref.go              Ref()/By<Key>() constructors  (uses Type().Decay())
+  params.go             the names of a constructor's parameters and locals
   x-pick.go             Pick()/Picks()/Select helpers (uses Type().Decay())
   x-select.go           WithSelect fluent builder
   x-json.go             Marshal/UnmarshalJSON
