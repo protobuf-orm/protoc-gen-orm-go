@@ -55,12 +55,20 @@ func (a *App) Run(ctx context.Context, p *protogen.Plugin, g *graph.Graph) error
 				continue
 			}
 
+			// Refused before anything is written for it, and in its own
+			// words, which name the entity already.
+			keys, err := refKeys(entity)
+			if err != nil {
+				handle_err(err)
+				continue
+			}
+
 			gf, _, err := a.newGeneratedFile(p, f)
 			if err != nil {
 				handle_err(err)
 				continue
 			}
-			if err := w.run(ctx, gf, entity); err != nil {
+			if err := w.run(ctx, gf, entity, keys); err != nil {
 				handle_err(fmt.Errorf("%s: %w", entity.FullName(), err))
 				continue
 			}

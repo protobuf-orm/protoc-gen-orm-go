@@ -1,0 +1,57 @@
+edition = "2023";
+
+package apptest;
+
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "github.com/protobuf-orm/protoc-gen-orm-go/internal/apptest";
+
+// Lot is unique by its ordinal within a product, which names a row, and by its
+// batch within a product, which is hidden: the database keeps it unique, and
+// it is not a way to name a row. The reference has no member for it and no
+// message of its own, so nothing is written for it here either -- no case in
+// `Picks`, no branch in `Ref`, no `LotByBatch` -- and the two indexes, though
+// both begin with `product`, do not meet.
+message Lot {
+  string id = 1 [(orm.field) = {key: true}];
+
+  string product = 2;
+  int64 ordinal = 3;
+  string batch = 4;
+
+  option (orm.message) = {
+    rpc: {add: {}, get: {}, patch: {}, erase: {}}
+    indexes: [
+      {
+        name: "unit"
+        refs: [
+          {
+            name: "product"
+            number: 2
+          },
+          {
+            name: "ordinal"
+            number: 3
+          }
+        ]
+        unique: true
+      },
+      {
+        name: "batch"
+        refs: [
+          {
+            name: "product"
+            number: 2
+          },
+          {
+            name: "batch"
+            number: 4
+          }
+        ]
+        unique: true
+        hidden: true
+      }
+    ]
+  };
+}

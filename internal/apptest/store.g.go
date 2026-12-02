@@ -27,6 +27,7 @@ import (
 
 type Server interface {
 	Artifact() ArtifactServiceServer
+	Lot() LotServiceServer
 	Shift() ShiftServiceServer
 	Counter() CounterServiceServer
 	Tenant() TenantServiceServer
@@ -39,6 +40,7 @@ type Server interface {
 // server which is not gRPC's own can be handed the same set of services.
 func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 	RegisterArtifactServiceServer(g, s.Artifact())
+	RegisterLotServiceServer(g, s.Lot())
 	RegisterShiftServiceServer(g, s.Shift())
 	RegisterCounterServiceServer(g, s.Counter())
 	RegisterTenantServiceServer(g, s.Tenant())
@@ -47,6 +49,7 @@ func RegisterServer(g grpc.ServiceRegistrar, s Server) {
 
 type UnimplementedServer struct {
 	ArtifactServer ArtifactServiceServer
+	LotServer      LotServiceServer
 	ShiftServer    ShiftServiceServer
 	CounterServer  CounterServiceServer
 	TenantServer   TenantServiceServer
@@ -56,6 +59,7 @@ type UnimplementedServer struct {
 func (UnimplementedServer) Artifact() ArtifactServiceServer {
 	return UnimplementedArtifactServiceServer{}
 }
+func (UnimplementedServer) Lot() LotServiceServer         { return UnimplementedLotServiceServer{} }
 func (UnimplementedServer) Shift() ShiftServiceServer     { return UnimplementedShiftServiceServer{} }
 func (UnimplementedServer) Counter() CounterServiceServer { return UnimplementedCounterServiceServer{} }
 func (UnimplementedServer) Tenant() TenantServiceServer   { return UnimplementedTenantServiceServer{} }
@@ -63,6 +67,7 @@ func (UnimplementedServer) User() UserServiceServer       { return Unimplemented
 
 type StaticServer struct {
 	ArtifactServer ArtifactServiceServer
+	LotServer      LotServiceServer
 	ShiftServer    ShiftServiceServer
 	CounterServer  CounterServiceServer
 	TenantServer   TenantServiceServer
@@ -70,6 +75,7 @@ type StaticServer struct {
 }
 
 func (s StaticServer) Artifact() ArtifactServiceServer { return s.ArtifactServer }
+func (s StaticServer) Lot() LotServiceServer           { return s.LotServer }
 func (s StaticServer) Shift() ShiftServiceServer       { return s.ShiftServer }
 func (s StaticServer) Counter() CounterServiceServer   { return s.CounterServer }
 func (s StaticServer) Tenant() TenantServiceServer     { return s.TenantServer }
@@ -77,6 +83,7 @@ func (s StaticServer) User() UserServiceServer         { return s.UserServer }
 
 type Client interface {
 	Artifact() ArtifactServiceClient
+	Lot() LotServiceClient
 	Shift() ShiftServiceClient
 	Counter() CounterServiceClient
 	Tenant() TenantServiceClient
@@ -86,6 +93,7 @@ type Client interface {
 func NewClient(c *grpc.ClientConn) Client {
 	return &client{
 		_Artifact: NewArtifactServiceClient(c),
+		_Lot:      NewLotServiceClient(c),
 		_Shift:    NewShiftServiceClient(c),
 		_Counter:  NewCounterServiceClient(c),
 		_Tenant:   NewTenantServiceClient(c),
@@ -95,6 +103,7 @@ func NewClient(c *grpc.ClientConn) Client {
 
 type client struct {
 	_Artifact ArtifactServiceClient
+	_Lot      LotServiceClient
 	_Shift    ShiftServiceClient
 	_Counter  CounterServiceClient
 	_Tenant   TenantServiceClient
@@ -102,6 +111,7 @@ type client struct {
 }
 
 func (c *client) Artifact() ArtifactServiceClient { return c._Artifact }
+func (c *client) Lot() LotServiceClient           { return c._Lot }
 func (c *client) Shift() ShiftServiceClient       { return c._Shift }
 func (c *client) Counter() CounterServiceClient   { return c._Counter }
 func (c *client) Tenant() TenantServiceClient     { return c._Tenant }
