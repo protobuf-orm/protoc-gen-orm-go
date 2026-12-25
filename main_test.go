@@ -660,3 +660,129 @@ func TestAParameterDoesNotHideWhatTheBodyNames(t *testing.T) {
 		}
 	}
 }
+
+// keyed is an entity of package t with a Get: a string field for each of
+// `fields`, the first of them the key and the others unique, and beside them
+// the field `lot`, which a unique index for each of `indexes` is over.
+func keyed(name string, fields []string, indexes ...string) *descriptorpb.DescriptorProto {
+	m := &descriptorpb.DescriptorProto{Name: proto.String(name), Options: &descriptorpb.MessageOptions{}}
+	add := func(name string, opts *ormpb.FieldOptions) int32 {
+		n := int32(len(m.Field) + 1)
+		f := &descriptorpb.FieldDescriptorProto{
+			Name:     proto.String(name),
+			Number:   proto.Int32(n),
+			Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+			Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+			JsonName: proto.String(fmt.Sprintf("f%d", n)),
+			Options:  &descriptorpb.FieldOptions{},
+		}
+		proto.SetExtension(f.Options, ormpb.E_Field, opts)
+		m.Field = append(m.Field, f)
+		return n
+	}
+	for i, f := range fields {
+		if i == 0 {
+			add(f, ormpb.FieldOptions_builder{Key: proto.Bool(true)}.Build())
+		} else {
+			add(f, ormpb.FieldOptions_builder{Unique: proto.Bool(true)}.Build())
+		}
+	}
+
+	o := ormpb.MessageOptions_builder{Rpc: ormpb.RpcOptions_builder{Get: &ormpb.RpcGet{}}.Build()}
+	if len(indexes) > 0 {
+		lot := add("lot", &ormpb.FieldOptions{})
+		for i, name := range indexes {
+			o.Indexes = append(o.Indexes, ormpb.Index_builder{
+				Name:   proto.String(name),
+				Number: proto.Int32(int32(100 + i)),
+				Refs:   []*ormpb.Ref{ormpb.Ref_builder{Name: "lot", Number: lot}.Build()},
+				Unique: proto.Bool(true),
+			}.Build())
+		}
+	}
+	proto.SetExtension(m.Options, ormpb.E_Message, o.Build())
+	return m
+}
+
+// protoFile is a file of the entities `ms`, whose proto package is the
+// directory it is in and whose Go package is example.com/<that>.
+func protoFile(path string, ms ...*descriptorpb.DescriptorProto) *descriptorpb.FileDescriptorProto {
+	pkg, _, _ := strings.Cut(path, "/")
+	return &descriptorpb.FileDescriptorProto{
+		Name:        proto.String(path),
+		Package:     proto.String(pkg),
+		Dependency:  []string{"orm.proto"},
+		Syntax:      proto.String("editions"),
+		Edition:     descriptorpb.Edition_EDITION_2023.Enum(),
+		Options:     &descriptorpb.FileOptions{GoPackage: proto.String("example.com/" + pkg)},
+		MessageType: ms,
+	}
+}
+
+// A helper's name is its entity's and its key's put together, and two keys
+// that come to one are refused, both named. The second was dropped: with User
+// first, UserGet.Ref called a function that answers a *UserGetRequest and did
+// not compile; with UserGet first, User silently had no UserGetByX; and an
+// index named as a field but for its case had its Ref set the field.
+func TestTwoKeysOfOneHelperNameAreRefused(t *testing.T) {
+	user := keyed("User", []string{"x"})
+	userGet := keyed("UserGet", []string{"x"})
+	for _, c := range []struct {
+		desc  string
+		files []*descriptorpb.FileDescriptorProto
+		want  string // empty where it is written
+	}{
+		{
+			"two entities", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", user, userGet)},
+			"t.UserGet: UserGetByX, the helper for its key x, is the helper for the key x of t.User already; name one of the entities, or one of the two keys, otherwise",
+		},
+		{
+			"the other first", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", userGet, user)},
+			"t.User: UserGetByX, the helper for its key x, is the helper for the key x of t.UserGet already; name one of the entities, or one of the two keys, otherwise",
+		},
+		{
+			"in two files", []*descriptorpb.FileDescriptorProto{protoFile("t/user.proto", user), protoFile("t/user_get.proto", userGet)},
+			"t.UserGet: UserGetByX, the helper for its key x, is the helper for the key x of t.User already; name one of the entities, or one of the two keys, otherwise",
+		},
+		{
+			"a field and an index", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", keyed("Item", []string{"id", "serial"}, "Serial"))},
+			"t.Item: ItemBySerial, the helper for its unique index Serial, is the helper for its unique field serial already; name the index otherwise",
+		},
+		{
+			"the key and a field", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", keyed("Item", []string{"id", "Id"}))},
+			"t.Item: ItemById, the helper for its unique field Id, is the helper for its key id already; name the unique field otherwise",
+		},
+		{
+			"two indexes", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", keyed("Item", []string{"id"}, "by_lot", "byLot"))},
+			"t.Item: ItemByByLot, the helper for its unique index byLot, is the helper for its unique index by_lot already; name one of them otherwise",
+		},
+		{
+			"names that only resemble each other", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", user, keyed("UserGet", []string{"y", "serial"}, "serials"))},
+			"",
+		},
+		{
+			"one name in two packages", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", user), protoFile("u/x.proto", userGet)},
+			"",
+		},
+	} {
+		t.Run(c.desc, func(t *testing.T) {
+			req := &pluginpb.CodeGeneratorRequest{
+				Parameter: proto.String("query.namer=query.g.go"),
+				ProtoFile: append(files(ormpb.File_orm_proto), c.files...),
+			}
+			for _, f := range c.files {
+				req.FileToGenerate = append(req.FileToGenerate, f.GetName())
+			}
+			_, err := run(t, req)
+			if c.want == "" {
+				if err != nil {
+					t.Errorf("refused: %s", err)
+				}
+				return
+			}
+			if want := "run query app: " + c.want; err == nil || err.Error() != want {
+				t.Errorf("got  %v\nwant %q", err, want)
+			}
+		})
+	}
+}

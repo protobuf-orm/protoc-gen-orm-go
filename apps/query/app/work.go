@@ -14,8 +14,9 @@ import (
 )
 
 type work struct {
-	// Qualified name of the identifier defined by this app.
-	idents map[protogen.GoIdent]bool
+	// Qualified name of the identifier defined by this app, and the key it
+	// was defined for.
+	idents map[protogen.GoIdent]owner
 
 	// What protoc-gen-go called the accessors of every message of the input.
 	names *names.Lookup
@@ -23,7 +24,7 @@ type work struct {
 
 func newWork(names *names.Lookup) *work {
 	return &work{
-		idents: map[protogen.GoIdent]bool{},
+		idents: map[protogen.GoIdent]owner{},
 		names:  names,
 	}
 }
@@ -60,15 +61,79 @@ func (w *fileWork) Pf(format string, a ...any) {
 	fmt.Fprintf(w, format, a...)
 }
 
-func (w *fileWork) define(name string, f func()) protogen.GoIdent {
+// owner is the key a helper is written for. The kind is part of it, since a
+// unique field and a unique index of one entity are two keys even where they
+// are called the same.
+type owner struct {
+	entity protoreflect.FullName
+	kind   string // "key", "unique field" or "unique index"
+	name   string
+}
+
+func (o owner) String() string { return o.kind + " " + o.name }
+
+func (w *fileWork) ownerOf(p graph.Elem) owner {
+	o := owner{entity: w.entity.FullName(), name: p.Name()}
+	switch p := p.(type) {
+	case graph.Index:
+		o.kind = "unique index"
+	case graph.Prop:
+		o.kind = "unique field"
+		if p.FullName() == w.entity.Key().FullName() {
+			o.kind = "key"
+		}
+	}
+	return o
+}
+
+// define has `f` write the helper `name` for the key `p`, once: a helper is
+// asked for by whatever calls it as well as by [work.run], so the same key
+// asking again is answered with what is there.
+//
+// Another key asking for the name is refused, both named. A helper's name is
+// its entity's, `By` or `GetBy`, and its key's in camel case, put together, so
+// two keys can come to one name: the key `x` of User, for its GetBy, and of
+// UserGet, for its By; or a field `serial` and an index `Serial`. The second
+// was taken for the first asked again and dropped, and what called it called
+// the first's. Neither is written under another name instead: these names are
+// what an app calls, and one that depends on what else is in the schema moves
+// when something is added to it.
+func (w *fileWork) define(name string, p graph.Elem, f func()) protogen.GoIdent {
 	ident := w.pkg.Ident(name)
-	if _, ok := w.root.idents[ident]; ok {
+	now := w.ownerOf(p)
+	if was, ok := w.root.idents[ident]; ok {
+		if was != now {
+			w.fail(clash(name, was, now))
+		}
 		return ident
 	}
 
 	w.deferred = append(w.deferred, f)
-	w.root.idents[ident] = true
+	w.root.idents[ident] = now
 	return ident
+}
+
+// clash is the error for the helper `name` of the key `now`, which is that of
+// the key `was` already. It does not say the entity of `now`, which is said
+// for every error of an entity; see [App.Run].
+func clash(name string, was owner, now owner) error {
+	if was.entity != now.entity {
+		return fmt.Errorf("%s, the helper for its %s, is the helper for the %s of %s already; name one of the entities, or one of the two keys, otherwise",
+			name, now, was, was.entity)
+	}
+
+	// What costs the least to change: an index's name is no field of the
+	// entity, and the key is what other tables hold.
+	rename := "one of them"
+	switch {
+	case was.kind == now.kind:
+	case was.kind == "unique index" || now.kind == "unique index":
+		rename = "the index"
+	default:
+		rename = "the unique field"
+	}
+	return fmt.Errorf("%s, the helper for its %s, is the helper for its %s already; name %s otherwise",
+		name, now, was, rename)
 }
 
 func (w *fileWork) useGoTypeOf(p graph.Prop) string {

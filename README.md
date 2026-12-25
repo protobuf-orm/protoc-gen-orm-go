@@ -49,6 +49,12 @@ for something else -- the parameter has `_` after it, as many as it takes:
 `SpoolByReel(x string, type_ string, …)`. A local of the body gives way to a
 parameter, rather than the other way round.
 
+A constructor's name is the entity's, `By` or `GetBy`, and the key's in camel
+case, put together, so two keys can come to one name: the key `x` of `User`, for
+its `UserGetByX`, and the key `x` of an entity `UserGet` in the same Go package,
+for its own; or a unique field `serial` and a unique index `Serial` of one
+entity. Generation fails then, naming both and what to rename.
+
 ### 2. Store wiring — `store.g.go` (one per module)
 
 Aggregates every entity's gRPC service into a single registration surface:
