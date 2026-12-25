@@ -260,7 +260,10 @@ func refKeys(entity graph.Entity) ([]graph.Elem, error) {
 				continue
 			}
 		default:
-			panic("unknown type of graph prop")
+			// No schema reaches this: a kind of key the graph has learned of
+			// and this has not. What is written from the keys may take them to
+			// be a field or an index, since nothing else gets past here.
+			return nil, fmt.Errorf("%s.%s: the key is a %T, which this generator does not know how to write", entity.FullName(), p.Name(), p)
 		}
 		vs = append(vs, p)
 	}
