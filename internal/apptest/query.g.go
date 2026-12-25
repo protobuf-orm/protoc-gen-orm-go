@@ -269,6 +269,86 @@ func ArtifactGetByState(archived bool, locked bool) *ArtifactGetRequest {
 	return ArtifactGetRequest_builder{Ref: ArtifactByState(archived, locked)}.Build()
 }
 
+func (x *CrateRef) Pick() *CrateGetRequest {
+	return CrateGetRequest_builder{Ref: x}.Build()
+}
+
+func (x *Crate) Ref() *CrateRef {
+	if v := x.GetId(); len(v) > 0 {
+		return CrateById(v)
+	}
+	if v := x.GetSeal(); v != nil {
+		return CrateBySeal(v)
+	}
+	{
+		v1 := x.GetDock()
+		v2 := x.GetArrivedAt()
+		if len(v1) > 0 && v2 != nil {
+			return CrateByArrival(v1, v2)
+		}
+	}
+
+	return nil
+}
+
+func (x *Crate) Pick() *CrateGetRequest {
+	return x.Ref().Pick()
+}
+
+func (x *CrateRef) Picks(v *Crate) bool {
+	switch x.WhichKey() {
+	case CrateRef_Id_case:
+		return x.GetId() == v.GetId()
+	case CrateRef_Seal_case:
+		return proto.Equal(x.GetSeal(), v.GetSeal())
+	case CrateRef_Arrival_case:
+		x := x.GetArrival()
+		return (x.GetDock() == v.GetDock()) &&
+			(proto.Equal(x.GetArrivedAt(), v.GetArrivedAt()))
+	default:
+		return false
+	}
+}
+
+func (x *CrateGetRequest) WithSelect(f func(s *CrateSelect)) *CrateGetRequest {
+	if !x.HasSelect() {
+		x.SetSelect(&CrateSelect{})
+	}
+	f(x.GetSelect())
+	return x
+}
+
+func CrateById(v string) *CrateRef {
+	x := &CrateRef{}
+	x.SetId(v)
+	return x
+}
+
+func CrateBySeal(v *Seal) *CrateRef {
+	x := &CrateRef{}
+	x.SetSeal(v)
+	return x
+}
+
+func CrateGetById(v string) *CrateGetRequest {
+	return CrateGetRequest_builder{Ref: CrateById(v)}.Build()
+}
+
+func CrateGetBySeal(v *Seal) *CrateGetRequest {
+	return CrateGetRequest_builder{Ref: CrateBySeal(v)}.Build()
+}
+
+func CrateByArrival(dock string, arrived_at *timestamppb.Timestamp) *CrateRef {
+	x := &CrateRefByArrival{}
+	x.SetDock(dock)
+	x.SetArrivedAt(arrived_at)
+	return CrateRef_builder{Arrival: x}.Build()
+}
+
+func CrateGetByArrival(dock string, arrived_at *timestamppb.Timestamp) *CrateGetRequest {
+	return CrateGetRequest_builder{Ref: CrateByArrival(dock, arrived_at)}.Build()
+}
+
 func (x *LotRef) Pick() *LotGetRequest {
 	return LotGetRequest_builder{Ref: x}.Build()
 }
@@ -332,6 +412,86 @@ func LotByUnit(product string, ordinal int64) *LotRef {
 
 func LotGetByUnit(product string, ordinal int64) *LotGetRequest {
 	return LotGetRequest_builder{Ref: LotByUnit(product, ordinal)}.Build()
+}
+
+func (x *PalletRef) Pick() *PalletGetRequest {
+	return PalletGetRequest_builder{Ref: x}.Build()
+}
+
+func (x *Pallet) Ref() *PalletRef {
+	if v := x.GetId(); len(v) > 0 {
+		return PalletById(v)
+	}
+	if v := x.GetSeal(); v != nil {
+		return PalletBySeal(v)
+	}
+	{
+		v1 := x.GetDock()
+		v2 := x.GetPackedAt()
+		if len(v1) > 0 && v2 != nil {
+			return PalletByPacking(v1, v2)
+		}
+	}
+
+	return nil
+}
+
+func (x *Pallet) Pick() *PalletGetRequest {
+	return x.Ref().Pick()
+}
+
+func (x *PalletRef) Picks(v *Pallet) bool {
+	switch x.WhichKey() {
+	case PalletRef_Id_case:
+		return x.GetId() == v.GetId()
+	case PalletRef_Seal_case:
+		return proto.Equal(x.GetSeal(), v.GetSeal())
+	case PalletRef_Packing_case:
+		x := x.GetPacking()
+		return (x.GetDock() == v.GetDock()) &&
+			(proto.Equal(x.GetPackedAt(), v.GetPackedAt()))
+	default:
+		return false
+	}
+}
+
+func (x *PalletGetRequest) WithSelect(f func(s *PalletSelect)) *PalletGetRequest {
+	if !x.HasSelect() {
+		x.SetSelect(&PalletSelect{})
+	}
+	f(x.GetSelect())
+	return x
+}
+
+func PalletById(v string) *PalletRef {
+	x := &PalletRef{}
+	x.SetId(v)
+	return x
+}
+
+func PalletBySeal(v *Seal) *PalletRef {
+	x := &PalletRef{}
+	x.SetSeal(v)
+	return x
+}
+
+func PalletGetById(v string) *PalletGetRequest {
+	return PalletGetRequest_builder{Ref: PalletById(v)}.Build()
+}
+
+func PalletGetBySeal(v *Seal) *PalletGetRequest {
+	return PalletGetRequest_builder{Ref: PalletBySeal(v)}.Build()
+}
+
+func PalletByPacking(dock string, packed_at *timestamppb.Timestamp) *PalletRef {
+	x := &PalletRefByPacking{}
+	x.SetDock(dock)
+	x.SetPackedAt(packed_at)
+	return PalletRef_builder{Packing: x}.Build()
+}
+
+func PalletGetByPacking(dock string, packed_at *timestamppb.Timestamp) *PalletGetRequest {
+	return PalletGetRequest_builder{Ref: PalletByPacking(dock, packed_at)}.Build()
 }
 
 func (x *ShiftRef) Pick() *ShiftGetRequest {

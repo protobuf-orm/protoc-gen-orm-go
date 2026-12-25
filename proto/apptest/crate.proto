@@ -1,0 +1,51 @@
+edition = "2023";
+
+package apptest;
+
+import "google/protobuf/timestamp.proto";
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+option go_package = "github.com/protobuf-orm/protoc-gen-orm-go/internal/apptest";
+
+// Seal is what closes a crate: a message, and no entity.
+message Seal {
+  string serial = 1;
+}
+
+// Crate is unique by its seal, and by the time it arrived at a dock, and both
+// are messages that say they are DELIMITED: encoded as a group, which is what
+// a descriptor calls such a field. In Go it is the message it always was, so a
+// constructor takes the pointer its setter takes; it was a type of its own to
+// the plugin, which crashed on it.
+message Crate {
+  string id = 1 [(orm.field) = {key: true}];
+
+  Seal seal = 2 [
+    features.message_encoding = DELIMITED,
+    (orm.field) = {unique: true}
+  ];
+
+  string dock = 3;
+  google.protobuf.Timestamp arrived_at = 4 [features.message_encoding = DELIMITED];
+
+  option (orm.message) = {
+    rpc: {add: {}, get: {}, patch: {}, erase: {}}
+    indexes: [
+      {
+        name: "arrival"
+        refs: [
+          {
+            name: "dock"
+            number: 3
+          },
+          {
+            name: "arrived_at"
+            number: 4
+          }
+        ]
+        unique: true
+      }
+    ]
+  };
+}
