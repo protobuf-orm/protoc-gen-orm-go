@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -784,5 +785,107 @@ func TestTwoKeysOfOneHelperNameAreRefused(t *testing.T) {
 				t.Errorf("got  %v\nwant %q", err, want)
 			}
 		})
+	}
+}
+
+// Entities of two Go packages in one run have a store each, the one each has
+// when its package is run alone, as buf's default strategy runs it. It was one
+// store in the first's package, which named the services of both as its own and
+// did not compile: `undefined: PetServiceServer`. The files are given as buf
+// gives them, sorted by path, with the packages interleaved.
+func TestAStoreIsOfOneGoPackage(t *testing.T) {
+	inA := protoFile("a/user.proto", keyed("User", []string{"id"}))
+	inB := protoFile("b/pet.proto", keyed("Pet", []string{"id"}))
+	alsoA := protoFile("c/visit.proto", keyed("Visit", []string{"id"}))
+	alsoA.Options.GoPackage = inA.Options.GoPackage
+
+	// The edge of an entity of b to one of a, which has b import a.
+	owner := &descriptorpb.FieldOptions{}
+	proto.SetExtension(owner, ormpb.E_Edge, &ormpb.EdgeOptions{})
+	inB.Dependency = append(inB.Dependency, "a/user.proto")
+	inB.MessageType[0].Field = append(inB.MessageType[0].Field, &descriptorpb.FieldDescriptorProto{
+		Name:     proto.String("owner"),
+		Number:   proto.Int32(9),
+		Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+		Type:     descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(),
+		TypeName: proto.String(".a.User"),
+		JsonName: proto.String("owner"),
+		Options:  owner,
+	})
+
+	stores := func(t *testing.T, fs ...*descriptorpb.FileDescriptorProto) map[string]string {
+		t.Helper()
+		req := &pluginpb.CodeGeneratorRequest{
+			Parameter: proto.String("query.namer=query.g.go"),
+			ProtoFile: append(files(ormpb.File_orm_proto), inA, inB, alsoA),
+		}
+		for _, f := range fs {
+			req.FileToGenerate = append(req.FileToGenerate, f.GetName())
+		}
+		h := Handler{}
+		p, err := options(&h).New(req)
+		if err != nil {
+			t.Fatalf("protogen: %s", err)
+		}
+		if err := h.Run(p); err != nil {
+			t.Fatalf("run: %s", err)
+		}
+		vs := map[string]string{}
+		for _, f := range p.Response().GetFile() {
+			if strings.HasSuffix(f.GetName(), "store.g.go") {
+				if _, ok := vs[f.GetName()]; ok {
+					t.Errorf("%s was written twice", f.GetName())
+				}
+				vs[f.GetName()] = f.GetContent()
+			}
+		}
+		return vs
+	}
+
+	got := stores(t, inA, inB, alsoA)
+	want := stores(t, inA, alsoA)
+	maps.Copy(want, stores(t, inB))
+	if g, w := slices.Sorted(maps.Keys(got)), []string{"example.com/a/store.g.go", "example.com/b/store.g.go"}; !slices.Equal(g, w) {
+		t.Errorf("stores = %q, want %q", g, w)
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s is not what its package has alone; got\n%s\nwant\n%s", name, got[name], w)
+		}
+	}
+
+	a, b := got["example.com/a/store.g.go"], got["example.com/b/store.g.go"]
+	for _, name := range []string{"User", "Visit"} {
+		if !strings.Contains(a, name+"ServiceServer") || strings.Contains(b, name+"ServiceServer") {
+			t.Errorf("%s is not in the store of a alone", name)
+		}
+	}
+	if !strings.Contains(b, "PetServiceServer") || strings.Contains(a, "PetServiceServer") {
+		t.Error("Pet is not in the store of b alone")
+	}
+}
+
+// Box and BoxServer meet in one store (see
+// TestTwoEntitiesTheStoreGivesOneNameAreRefused) and not in two; an entity
+// that meets the store's own names is refused in whichever package it is.
+func TestEntitiesOfTwoGoPackagesDoNotMeet(t *testing.T) {
+	generate := func(b string) error {
+		_, err := run(t, &pluginpb.CodeGeneratorRequest{
+			FileToGenerate: []string{"a/x.proto", "b/x.proto"},
+			Parameter:      proto.String("query.namer=query.g.go"),
+			ProtoFile: append(files(ormpb.File_orm_proto),
+				protoFile("a/x.proto", keyed("Box", []string{"id"})),
+				protoFile("b/x.proto", keyed(b, []string{"id"}))),
+		})
+		return err
+	}
+	for _, name := range []string{"BoxServer", "Box"} {
+		if err := generate(name); err != nil {
+			t.Errorf("a.Box and b.%s: refused: %s", name, err)
+		}
+	}
+	const want = "b.Next: the generated Overlay has a method named after each entity, and Next is already a method of the generated Overlay; name the entity otherwise"
+	if err := generate("Next"); err == nil || err.Error() != want {
+		t.Errorf("got  %v\nwant %q", err, want)
 	}
 }

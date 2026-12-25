@@ -24,14 +24,45 @@ func New(opts ...Option) (*App, error) {
 	return a, nil
 }
 
+// Run writes a store for each Go package that this run generates an entity of,
+// with the entities of that package and no other's.
+//
+// It was one store for the run, in the package of the first entity, with every
+// entity's services named as that package's own; those of another package are
+// not declared there, and it did not compile. The names cannot be qualified and
+// imported instead: an edge has the package of its entity import the package of
+// its target, so a store beside the target that imported the entity's services
+// would be an import cycle. And buf runs a plugin once for each directory
+// unless told `strategy: all`: a store for each package is what the first
+// writes, and how a schema is run is no reason for its stores to differ.
 func (a *App) Run(ctx context.Context, p *protogen.Plugin, g *graph.Graph) error {
-	gf, f := a.newGeneratedFile(p, g)
-	if gf == nil {
-		// No entity found.
-		return nil
+	for _, v := range packagesOf(p, g) {
+		w := &Work{
+			GeneratedFile: a.newGeneratedFile(p, v.file),
+
+			Entities: v.entities,
+			Package:  v.file.GoImportPath,
+		}
+
+		w.write()
 	}
 
-	vs := make([]graph.Entity, 0, len(g.Entities))
+	return nil
+}
+
+// goPackage is a Go package a store is written in.
+type goPackage struct {
+	// The first file of the package with an entity; the store is written
+	// beside what is generated from it.
+	file     *protogen.File
+	entities []graph.Entity
+}
+
+// packagesOf are the Go packages this run generates entities of, and their
+// entities, in the order the files and their messages are given.
+func packagesOf(p *protogen.Plugin, g *graph.Graph) []*goPackage {
+	vs := []*goPackage{}
+	at := map[protogen.GoImportPath]*goPackage{}
 	for _, f := range p.Files {
 		// Only what this run is asked to generate. An entity reached as the
 		// far end of an edge is parsed into the graph too, and it belongs to
@@ -41,25 +72,21 @@ func (a *App) Run(ctx context.Context, p *protogen.Plugin, g *graph.Graph) error
 			continue
 		}
 		for _, m := range f.Messages {
-			v, ok := g.Entities[m.Desc.FullName()]
+			e, ok := g.Entities[m.Desc.FullName()]
 			if !ok {
 				continue
 			}
 
-			vs = append(vs, v)
+			v, ok := at[f.GoImportPath]
+			if !ok {
+				v = &goPackage{file: f}
+				at[f.GoImportPath] = v
+				vs = append(vs, v)
+			}
+			v.entities = append(v.entities, e)
 		}
 	}
-
-	w := &Work{
-		GeneratedFile: gf,
-
-		Entities: vs,
-		Package:  f.GoImportPath,
-	}
-
-	w.write()
-
-	return nil
+	return vs
 }
 
 // write is everything the store is, after the file's header: what [Run]
@@ -73,26 +100,7 @@ func (w *Work) write() {
 	w.xStack()
 }
 
-func (a *App) newGeneratedFile(p *protogen.Plugin, g *graph.Graph) (*protogen.GeneratedFile, *protogen.File) {
-	var f *protogen.File
-L:
-	for _, f_ := range p.Files {
-		if !f_.Generate {
-			continue
-		}
-		for _, m := range f_.Messages {
-			if _, ok := g.Entities[m.Desc.FullName()]; !ok {
-				continue
-			}
-
-			f = f_
-			break L
-		}
-	}
-	if f == nil {
-		return nil, nil
-	}
-
+func (a *App) newGeneratedFile(p *protogen.Plugin, f *protogen.File) *protogen.GeneratedFile {
 	dir, _ := filepath.Split(f.GeneratedFilenamePrefix)
 	path := filepath.Join(dir, a.name)
 
@@ -106,5 +114,5 @@ L:
 	gf.P("package " + f.GoPackageName)
 	gf.P("")
 
-	return gf, f
+	return gf
 }

@@ -55,9 +55,10 @@ its `UserGetByX`, and the key `x` of an entity `UserGet` in the same Go package,
 for its own; or a unique field `serial` and a unique index `Serial` of one
 entity. Generation fails then, naming both and what to rename.
 
-### 2. Store wiring — `store.g.go` (one per module)
+### 2. Store wiring — `store.g.go` (one per Go package)
 
-Aggregates every entity's gRPC service into a single registration surface:
+Aggregates the gRPC service of every entity of a Go package into a single
+registration surface:
 
 ```go
 type Server interface { User() UserServiceServer; Tenant() TenantServiceServer; ... }
@@ -68,6 +69,14 @@ type StaticServer struct{ UserServer ...; TenantServer ...; ... }
 type Client interface { User() UserServiceClient; ... }
 func NewClient(c *grpc.ClientConn) Client
 ```
+
+A run over entities of several Go packages writes a `store.g.go` in each, with
+the entities of that package: a server of all of them calls each package's
+`RegisterServer`. That is what buf's default strategy, a run for each directory,
+gives a schema with a directory for each package, and `strategy: all` gives the
+same. One store for them all would have to import every one of the packages from
+within one of them, and an edge between two packages is an import already, which
+makes that a cycle.
 
 ### 3. The stack — also `store.g.go`
 
