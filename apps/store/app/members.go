@@ -340,20 +340,19 @@ func (d decls) members(t string, visiting map[string]bool) []Member {
 //     a method named after each entity ([Members], [Forms]);
 //   - a name the store gives it is a name the store gives another entity in
 //     the same place ([Forms]), and both are named.
+//
+// Entities of two Go packages are in two stores (see [App.Run]), where no
+// name of one meets a name of the other.
 func Refuse(p *protogen.Plugin, g *graph.Graph) error {
-	vs := []graph.Entity{}
-	for _, f := range p.Files {
-		// Only what the store is written for: see [App.Run].
-		if !f.Generate {
-			continue
-		}
-		for _, msg := range f.Messages {
-			if e, ok := g.Entities[msg.Desc.FullName()]; ok {
-				vs = append(vs, e)
-			}
-		}
+	errs := []error{}
+	for _, v := range packagesOf(p, g) {
+		errs = append(errs, refuse(v.entities)...)
 	}
+	return errors.Join(errs...)
+}
 
+// refuse answers the reasons of [Refuse] for the entities `vs` of one store.
+func refuse(vs []graph.Entity) []error {
 	s := readOnce()
 	fixed := map[string]map[string]Member{"": {}} // place -> name -> member
 	for _, m := range s.pkg {
@@ -415,5 +414,5 @@ func Refuse(p *protogen.Plugin, g *graph.Graph) error {
 		}
 	}
 
-	return errors.Join(errs...)
+	return errs
 }

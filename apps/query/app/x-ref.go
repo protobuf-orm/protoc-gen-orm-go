@@ -35,7 +35,7 @@ func (w *fileWork) xFnRefByField(p graph.Field) protogen.GoIdent {
 	name_p := strs.GoCamelCase(p.Name())
 	name := name_x + "By" + name_p
 
-	return w.define(name, func() {
+	return w.define(name, p, func() {
 		x_ref := name_x + "Ref"
 
 		w.P("func ", name, " (v ", w.argType(p), ") ", "*"+x_ref, " {")
@@ -52,7 +52,7 @@ func (w *fileWork) xFnGetByField(p graph.Field) protogen.GoIdent {
 	name_p := strs.GoCamelCase(p.Name())
 	name := name_x + "GetBy" + name_p
 
-	return w.define(name, func() {
+	return w.define(name, p, func() {
 		x_get := name_x + "GetRequest"
 
 		w.P("func ", name, "(v ", w.argType(p), ") ", "*"+x_get, " {")
@@ -70,7 +70,7 @@ func (w *fileWork) xFnRefByIndex(p graph.Index) protogen.GoIdent {
 	name_p := strs.GoCamelCase(p.Name())
 	name := name_x + "By" + name_p
 
-	return w.define(name, func() {
+	return w.define(name, p, func() {
 		x_ref := name_x + "Ref"
 		m_by := w.msg("RefBy" + name_p)
 
@@ -107,7 +107,7 @@ func (w *fileWork) xFnGetByIndex(p graph.Index) protogen.GoIdent {
 	name_p := strs.GoCamelCase(p.Name())
 	name := name_x + "GetBy" + name_p
 
-	return w.define(name, func() {
+	return w.define(name, p, func() {
 		x_get := name_x + "GetRequest"
 
 		want := []string{}

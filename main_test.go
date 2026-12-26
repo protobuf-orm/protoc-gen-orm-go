@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -658,5 +659,233 @@ func TestAParameterDoesNotHideWhatTheBodyNames(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("the helpers do not say\n%s\nthey say\n%s", want, got)
 		}
+	}
+}
+
+// keyed is an entity of package t with a Get: a string field for each of
+// `fields`, the first of them the key and the others unique, and beside them
+// the field `lot`, which a unique index for each of `indexes` is over.
+func keyed(name string, fields []string, indexes ...string) *descriptorpb.DescriptorProto {
+	m := &descriptorpb.DescriptorProto{Name: proto.String(name), Options: &descriptorpb.MessageOptions{}}
+	add := func(name string, opts *ormpb.FieldOptions) int32 {
+		n := int32(len(m.Field) + 1)
+		f := &descriptorpb.FieldDescriptorProto{
+			Name:     proto.String(name),
+			Number:   proto.Int32(n),
+			Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+			Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+			JsonName: proto.String(fmt.Sprintf("f%d", n)),
+			Options:  &descriptorpb.FieldOptions{},
+		}
+		proto.SetExtension(f.Options, ormpb.E_Field, opts)
+		m.Field = append(m.Field, f)
+		return n
+	}
+	for i, f := range fields {
+		if i == 0 {
+			add(f, ormpb.FieldOptions_builder{Key: proto.Bool(true)}.Build())
+		} else {
+			add(f, ormpb.FieldOptions_builder{Unique: proto.Bool(true)}.Build())
+		}
+	}
+
+	o := ormpb.MessageOptions_builder{Rpc: ormpb.RpcOptions_builder{Get: &ormpb.RpcGet{}}.Build()}
+	if len(indexes) > 0 {
+		lot := add("lot", &ormpb.FieldOptions{})
+		for i, name := range indexes {
+			o.Indexes = append(o.Indexes, ormpb.Index_builder{
+				Name:   proto.String(name),
+				Number: proto.Int32(int32(100 + i)),
+				Refs:   []*ormpb.Ref{ormpb.Ref_builder{Name: "lot", Number: lot}.Build()},
+				Unique: proto.Bool(true),
+			}.Build())
+		}
+	}
+	proto.SetExtension(m.Options, ormpb.E_Message, o.Build())
+	return m
+}
+
+// protoFile is a file of the entities `ms`, whose proto package is the
+// directory it is in and whose Go package is example.com/<that>.
+func protoFile(path string, ms ...*descriptorpb.DescriptorProto) *descriptorpb.FileDescriptorProto {
+	pkg, _, _ := strings.Cut(path, "/")
+	return &descriptorpb.FileDescriptorProto{
+		Name:        proto.String(path),
+		Package:     proto.String(pkg),
+		Dependency:  []string{"orm.proto"},
+		Syntax:      proto.String("editions"),
+		Edition:     descriptorpb.Edition_EDITION_2023.Enum(),
+		Options:     &descriptorpb.FileOptions{GoPackage: proto.String("example.com/" + pkg)},
+		MessageType: ms,
+	}
+}
+
+// A helper's name is its entity's and its key's put together, and two keys
+// that come to one are refused, both named. The second was dropped: with User
+// first, UserGet.Ref called a function that answers a *UserGetRequest and did
+// not compile; with UserGet first, User silently had no UserGetByX; and an
+// index named as a field but for its case had its Ref set the field.
+func TestTwoKeysOfOneHelperNameAreRefused(t *testing.T) {
+	user := keyed("User", []string{"x"})
+	userGet := keyed("UserGet", []string{"x"})
+	for _, c := range []struct {
+		desc  string
+		files []*descriptorpb.FileDescriptorProto
+		want  string // empty where it is written
+	}{
+		{
+			"two entities", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", user, userGet)},
+			"t.UserGet: UserGetByX, the helper for its key x, is the helper for the key x of t.User already; name one of the entities, or one of the two keys, otherwise",
+		},
+		{
+			"the other first", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", userGet, user)},
+			"t.User: UserGetByX, the helper for its key x, is the helper for the key x of t.UserGet already; name one of the entities, or one of the two keys, otherwise",
+		},
+		{
+			"in two files", []*descriptorpb.FileDescriptorProto{protoFile("t/user.proto", user), protoFile("t/user_get.proto", userGet)},
+			"t.UserGet: UserGetByX, the helper for its key x, is the helper for the key x of t.User already; name one of the entities, or one of the two keys, otherwise",
+		},
+		{
+			"a field and an index", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", keyed("Item", []string{"id", "serial"}, "Serial"))},
+			"t.Item: ItemBySerial, the helper for its unique index Serial, is the helper for its unique field serial already; name the index otherwise",
+		},
+		{
+			"the key and a field", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", keyed("Item", []string{"id", "Id"}))},
+			"t.Item: ItemById, the helper for its unique field Id, is the helper for its key id already; name the unique field otherwise",
+		},
+		{
+			"two indexes", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", keyed("Item", []string{"id"}, "by_lot", "byLot"))},
+			"t.Item: ItemByByLot, the helper for its unique index byLot, is the helper for its unique index by_lot already; name one of them otherwise",
+		},
+		{
+			"names that only resemble each other", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", user, keyed("UserGet", []string{"y", "serial"}, "serials"))},
+			"",
+		},
+		{
+			"one name in two packages", []*descriptorpb.FileDescriptorProto{protoFile("t/x.proto", user), protoFile("u/x.proto", userGet)},
+			"",
+		},
+	} {
+		t.Run(c.desc, func(t *testing.T) {
+			req := &pluginpb.CodeGeneratorRequest{
+				Parameter: proto.String("query.namer=query.g.go"),
+				ProtoFile: append(files(ormpb.File_orm_proto), c.files...),
+			}
+			for _, f := range c.files {
+				req.FileToGenerate = append(req.FileToGenerate, f.GetName())
+			}
+			_, err := run(t, req)
+			if c.want == "" {
+				if err != nil {
+					t.Errorf("refused: %s", err)
+				}
+				return
+			}
+			if want := "run query app: " + c.want; err == nil || err.Error() != want {
+				t.Errorf("got  %v\nwant %q", err, want)
+			}
+		})
+	}
+}
+
+// Entities of two Go packages in one run have a store each, the one each has
+// when its package is run alone, as buf's default strategy runs it. It was one
+// store in the first's package, which named the services of both as its own and
+// did not compile: `undefined: PetServiceServer`. The files are given as buf
+// gives them, sorted by path, with the packages interleaved.
+func TestAStoreIsOfOneGoPackage(t *testing.T) {
+	inA := protoFile("a/user.proto", keyed("User", []string{"id"}))
+	inB := protoFile("b/pet.proto", keyed("Pet", []string{"id"}))
+	alsoA := protoFile("c/visit.proto", keyed("Visit", []string{"id"}))
+	alsoA.Options.GoPackage = inA.Options.GoPackage
+
+	// The edge of an entity of b to one of a, which has b import a.
+	owner := &descriptorpb.FieldOptions{}
+	proto.SetExtension(owner, ormpb.E_Edge, &ormpb.EdgeOptions{})
+	inB.Dependency = append(inB.Dependency, "a/user.proto")
+	inB.MessageType[0].Field = append(inB.MessageType[0].Field, &descriptorpb.FieldDescriptorProto{
+		Name:     proto.String("owner"),
+		Number:   proto.Int32(9),
+		Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+		Type:     descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(),
+		TypeName: proto.String(".a.User"),
+		JsonName: proto.String("owner"),
+		Options:  owner,
+	})
+
+	stores := func(t *testing.T, fs ...*descriptorpb.FileDescriptorProto) map[string]string {
+		t.Helper()
+		req := &pluginpb.CodeGeneratorRequest{
+			Parameter: proto.String("query.namer=query.g.go"),
+			ProtoFile: append(files(ormpb.File_orm_proto), inA, inB, alsoA),
+		}
+		for _, f := range fs {
+			req.FileToGenerate = append(req.FileToGenerate, f.GetName())
+		}
+		h := Handler{}
+		p, err := options(&h).New(req)
+		if err != nil {
+			t.Fatalf("protogen: %s", err)
+		}
+		if err := h.Run(p); err != nil {
+			t.Fatalf("run: %s", err)
+		}
+		vs := map[string]string{}
+		for _, f := range p.Response().GetFile() {
+			if strings.HasSuffix(f.GetName(), "store.g.go") {
+				if _, ok := vs[f.GetName()]; ok {
+					t.Errorf("%s was written twice", f.GetName())
+				}
+				vs[f.GetName()] = f.GetContent()
+			}
+		}
+		return vs
+	}
+
+	got := stores(t, inA, inB, alsoA)
+	want := stores(t, inA, alsoA)
+	maps.Copy(want, stores(t, inB))
+	if g, w := slices.Sorted(maps.Keys(got)), []string{"example.com/a/store.g.go", "example.com/b/store.g.go"}; !slices.Equal(g, w) {
+		t.Errorf("stores = %q, want %q", g, w)
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s is not what its package has alone; got\n%s\nwant\n%s", name, got[name], w)
+		}
+	}
+
+	a, b := got["example.com/a/store.g.go"], got["example.com/b/store.g.go"]
+	for _, name := range []string{"User", "Visit"} {
+		if !strings.Contains(a, name+"ServiceServer") || strings.Contains(b, name+"ServiceServer") {
+			t.Errorf("%s is not in the store of a alone", name)
+		}
+	}
+	if !strings.Contains(b, "PetServiceServer") || strings.Contains(a, "PetServiceServer") {
+		t.Error("Pet is not in the store of b alone")
+	}
+}
+
+// Box and BoxServer meet in one store (see
+// TestTwoEntitiesTheStoreGivesOneNameAreRefused) and not in two; an entity
+// that meets the store's own names is refused in whichever package it is.
+func TestEntitiesOfTwoGoPackagesDoNotMeet(t *testing.T) {
+	generate := func(b string) error {
+		_, err := run(t, &pluginpb.CodeGeneratorRequest{
+			FileToGenerate: []string{"a/x.proto", "b/x.proto"},
+			Parameter:      proto.String("query.namer=query.g.go"),
+			ProtoFile: append(files(ormpb.File_orm_proto),
+				protoFile("a/x.proto", keyed("Box", []string{"id"})),
+				protoFile("b/x.proto", keyed(b, []string{"id"}))),
+		})
+		return err
+	}
+	for _, name := range []string{"BoxServer", "Box"} {
+		if err := generate(name); err != nil {
+			t.Errorf("a.Box and b.%s: refused: %s", name, err)
+		}
+	}
+	const want = "b.Next: the generated Overlay has a method named after each entity, and Next is already a method of the generated Overlay; name the entity otherwise"
+	if err := generate("Next"); err == nil || err.Error() != want {
+		t.Errorf("got  %v\nwant %q", err, want)
 	}
 }
