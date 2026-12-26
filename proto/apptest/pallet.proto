@@ -1,0 +1,42 @@
+edition = "2023";
+
+package apptest;
+
+import "apptest/crate.proto";
+import "google/protobuf/timestamp.proto";
+import "orm.proto";
+
+option features.field_presence = IMPLICIT;
+option features.message_encoding = DELIMITED;
+option go_package = "github.com/protobuf-orm/protoc-gen-orm-go/internal/apptest";
+
+// Pallet is Crate where the file says DELIMITED for every message in it and
+// no field does.
+message Pallet {
+  string id = 1 [(orm.field) = {key: true}];
+
+  Seal seal = 2 [(orm.field) = {unique: true}];
+
+  string dock = 3;
+  google.protobuf.Timestamp packed_at = 4;
+
+  option (orm.message) = {
+    rpc: {add: {}, get: {}, patch: {}, erase: {}}
+    indexes: [
+      {
+        name: "packing"
+        refs: [
+          {
+            name: "dock"
+            number: 3
+          },
+          {
+            name: "packed_at"
+            number: 4
+          }
+        ]
+        unique: true
+      }
+    ]
+  };
+}

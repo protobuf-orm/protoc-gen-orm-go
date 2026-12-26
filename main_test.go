@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"go/token"
 	"maps"
 	"slices"
 	"strings"
@@ -452,7 +453,14 @@ func TestAnEntityNamedAsADeclarationOfTheStoresPackageIsRefused(t *testing.T) {
 	for _, n := range ns {
 		t.Run(n.Name, func(t *testing.T) {
 			_, err := generateStore(t, "Lot", n.Name)
-			if want := sentence(n.Name); err == nil || !strings.Contains(err.Error(), want) {
+			want := sentence(n.Name)
+			if !token.IsExported(n.Name) {
+				// `client`: the graph refuses it before this generator is
+				// asked, since protoc-gen-go exports a message's name and an
+				// entity is written by its own.
+				want = "t." + n.Name + ": an entity is written into Go by its name"
+			}
+			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("got  %v\nwant it to say %q", err, want)
 			}
 			if err != nil && strings.Contains(err.Error(), "t.Lot") {

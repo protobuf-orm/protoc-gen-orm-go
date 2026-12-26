@@ -18,13 +18,20 @@ import (
 // for a uuid -- and names a message without its pointer, so a message-typed
 // field is given one here, the way an edge is given `*…Ref`. A timestamp in an
 // index was the first to reach this, and the constructor did not compile.
+//
+// A message of DELIMITED encoding is of the kind of a group and not of a
+// message, whether the field says so or its file does; its Go type is the
+// message's all the same.
 func (w *fileWork) argType(p graph.Prop) string {
 	t := w.useGoType(p.Descriptor(), p.Type().Decay())
 	if _, ok := p.(graph.Edge); ok {
 		return "*" + t + "Ref"
 	}
-	if d := p.Descriptor(); d.Kind() == protoreflect.MessageKind && !d.IsMap() {
-		return "*" + t
+	switch d := p.Descriptor(); d.Kind() {
+	case protoreflect.MessageKind, protoreflect.GroupKind:
+		if !d.IsMap() {
+			return "*" + t
+		}
 	}
 
 	return t
